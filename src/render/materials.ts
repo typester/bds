@@ -1,0 +1,121 @@
+import * as THREE from "three";
+import { fetchText, pathOfGuid, rawUrl } from "@/lib/repo";
+import { asMap, asRef, namedEntries, parseUnityYaml, type YamlValue } from "@/lib/unityYaml";
+import { createCelMaterial, type CelParams } from "./celMaterial";
+
+const SHADER_CEL = "28b5b31d78faf8a48bcf07d21897eff3";
+const SHADER_CEL_DOUBLE = "b6946df7278f41e499ab355a01e9a48f";
+const SHADER_FLAG = "2ba03025ed4488e4d98bf094f3bb3edb";
+
+const textureLoader = new THREE.TextureLoader();
+textureLoader.setCrossOrigin("anonymous");
+const textures = new Map<string, Promise<THREE.Texture | null>>();
+
+function loadTexture(guid: string | undefined): Promise<THREE.Texture | null> {
+  if (!guid) return Promise.resolve(null);
+  let p = textures.get(guid);
+  if (!p) {
+    const path = pathOfGuid(guid);
+    p = path
+      ? textureLoader.loadAsync(rawUrl(path)).then(
+          (t) => {
+            t.colorSpace = THREE.SRGBColorSpace;
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.anisotropy = 4;
+            return t;
+          },
+          () => null,
+        )
+      : Promise.resolve(null);
+    textures.set(guid, p);
+  }
+  return p;
+}
+
+function num(v: YamlValue | undefined, fallback: number): number {
+  const n = typeof v === "string" ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function srgb(v: YamlValue | undefined, fallback: [number, number, number]): THREE.Color {
+  const m = asMap(v);
+  const c = [num(m.r, fallback[0]), num(m.g, fallback[1]), num(m.b, fallback[2])];
+  return new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
+}
+
+export interface MaterialDef {
+  kind: "cel" | "flag" | "other";
+  params: CelParams;
+}
+
+const defs = new Map<string, Promise<MaterialDef | null>>();
+
+/** A material of the game's repository, by GUID, as the parameters of the cel shader port. */
+export function loadMaterialDef(guid: string): Promise<MaterialDef | null> {
+  let p = defs.get(guid);
+  if (!p) {
+    p = readMaterialDef(guid);
+    defs.set(guid, p);
+  }
+  return p;
+}
+
+async function readMaterialDef(guid: string): Promise<MaterialDef | null> {
+  const path = pathOfGuid(guid);
+  if (!path || !path.endsWith(".mat")) return null;
+  const mat = parseUnityYaml(await fetchText(path), "Material");
+  const shader = asRef(mat.m_Shader)?.guid ?? "";
+  const props = asMap(mat.m_SavedProperties);
+  const tex = namedEntries(props.m_TexEnvs);
+  const floats = namedEntries(props.m_Floats);
+  const colors = namedEntries(props.m_Colors);
+  const texGuid = (name: string) => asRef(asMap(tex.get(name)).m_Texture)?.guid;
+  const flag = (name: string, fallback: boolean) => num(floats.get(name), fallback ? 1 : 0) !== 0;
+
+  const kind = shader === SHADER_CEL || shader === SHADER_CEL_DOUBLE ? "cel" : shader === SHADER_FLAG ? "flag" : "other";
+  const [mainTex, emissionMask, specMask] = await Promise.all([
+    loadTexture(texGuid("MainTex") ?? texGuid("_BaseMap") ?? texGuid("_MainTex")),
+    kind === "cel" ? loadTexture(texGuid("Mask_R_Emission")) : Promise.resolve(null),
+    kind === "cel" ? loadTexture(texGuid("Texture2D_4e230a29ff8a4480b312afa2ee6020df")) : Promise.resolve(null),
+  ]);
+
+  const params: CelParams = {
+    mainTex: kind === "flag" ? null : mainTex,
+    emissionMask,
+    specMask,
+    // The flag shader (basic capes) paints the empire's colours, lit on its own; its base colour stands in for them,
+    // scaled so that the cel formula's lit side comes out at that colour.
+    color: kind === "flag" ? srgb(colors.get("_BaseColor"), [0.62, 0.62, 0.62]).multiplyScalar(1 / 2.25) : srgb(colors.get("_Color") ?? colors.get("_BaseColor"), [1, 1, 1]),
+    emission: srgb(colors.get("Color_82c8396190e14e88be8b2ddb4f9e3b5e"), [0, 0, 0]),
+    texStrength: kind === "flag" ? 0 : num(floats.get("Vector1_cefd70aea3cd48f9a1b56314ca3d60f1"), 1),
+    splitChannel: flag("Boolean_aae7b2797960401da2121cff98819fe9", false),
+    rampOffset: num(floats.get("Toon_Ramp_Offset"), 0.5),
+    rampSmoothness: num(floats.get("Toon_Ramp_Smoothness"), 0),
+    ambient: kind === "flag" ? 0.25 : num(floats.get("_Ambient"), 0),
+    rimPower: num(floats.get("Rim_Power"), 5),
+    rimBrightness: num(floats.get("Brightness_Rim"), kind === "cel" ? 2 : 0),
+    rimSmooth: flag("Boolean_b207cb5f92a44dd9b992195e93a9ea73", false),
+    shiny: flag("Boolean_16d2c37492c14d5e8b0f7c97981261f7", false),
+    invertSpecMask: flag("Boolean_b6fe999c31f4489cb4cd1bd5695fb9c6", false),
+    specMaskIntensity: num(floats.get("Vector1_77fd2bd47594433f9835708dc72e1c9e"), 1),
+    specEdge: num(floats.get("Vector1_8152d95bd665402faebb1ff996553b6f"), 1),
+    specStrength: num(floats.get("Vector1_e3e64654573940b893219063aaecb303"), 1),
+    smoothness: num(floats.get("Vector1_9136f4e1beb54dad8c243c8d0c213c5a"), 0),
+    doubleSided: shader === SHADER_CEL_DOUBLE || num(floats.get("_Cull"), 2) === 0,
+  };
+  return { kind, params };
+}
+
+export interface MaterialOverrides {
+  color?: THREE.Color;
+  emission?: THREE.Color;
+}
+
+export function createMaterial(def: MaterialDef | null, overrides: MaterialOverrides = {}): THREE.Material {
+  if (!def) return new THREE.MeshLambertMaterial({ color: 0x888888 });
+  return createCelMaterial({
+    ...def.params,
+    color: overrides.color ?? def.params.color,
+    emission: overrides.emission ?? def.params.emission,
+  });
+}

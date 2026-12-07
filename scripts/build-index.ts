@@ -28,7 +28,15 @@ const SPARSE = [
 const DRESSED_TYPES = new Set([1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 13, 16, 18, 24, 25]);
 
 const RIG = "Assets/_Project/StaticAssets/FBXs/Character/PlayerCharGeneric_VisualRig.fbx";
-const IDLE = "Assets/_Project/StaticAssets/FBXs/Character/PlayerCharGeneric_Animations_Traversal/PlayerChar_Idle.fbx";
+// The clips the game's player animator plays standing, walking and running (PlayerCharacterAnimatorController's Idle
+// state, Walk_BlendTree, and Run_BlendTree at normal and at high speed).
+const TRAVERSAL = "Assets/_Project/StaticAssets/FBXs/Character/PlayerCharGeneric_Animations_Traversal";
+const MOTIONS = {
+  idle: `${TRAVERSAL}/PlayerChar_Idle.fbx`,
+  walk: `${TRAVERSAL}/PlayerChar_Walk.fbx`,
+  run: `${TRAVERSAL}/PlayerChar_Run_Default.fbx`,
+  fastRun: `${TRAVERSAL}/PlayerChar_Run_Fast.fbx`,
+};
 
 function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: clone, encoding: "utf8", maxBuffer: 1 << 28 });
@@ -151,7 +159,7 @@ function main() {
   const previous = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")).numbers : undefined;
   const numbers = mergeNumbers(previous, idsByType);
 
-  for (const p of [RIG, IDLE]) {
+  for (const p of [RIG, ...Object.values(MOTIONS)]) {
     if (!fs.existsSync(path.join(clone, `${p}.meta`))) throw new Error(`${p} is not in the repository at ${commit}`);
   }
 
@@ -172,7 +180,8 @@ function main() {
   const sorted = <T>(entries: [string, T][]) => entries.sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const addresses = Object.fromEntries(sorted([...roots].map(([a, p]) => [a, pack(p)])));
   const files = Object.fromEntries(sorted([...keep].map(([g, p]) => [g, pack(p)])));
-  const index = { ref: commit, base: { rig: pack(RIG), idle: pack(IDLE) }, dirs, addresses, files, numbers };
+  const base = { rig: pack(RIG), ...Object.fromEntries(Object.entries(MOTIONS).map(([m, p]) => [m, pack(p)])) };
+  const index = { ref: commit, base, dirs, addresses, files, numbers };
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(index) + "\n");
 

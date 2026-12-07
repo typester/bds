@@ -5,6 +5,8 @@ import { light } from "./celMaterial";
 
 // The key light keeps this direction relative to the camera, so the side in view is the lit one.
 const LIGHT_IN_VIEW = new THREE.Vector3(-0.45, 0.55, 0.7).normalize();
+// Below this width (px) the centred character reaches the motion buttons.
+const NARROW_STAGE = 600;
 
 export class Viewer {
   readonly renderer: THREE.WebGLRenderer;
@@ -61,8 +63,11 @@ export class Viewer {
       box.union(mesh.boundingBox!.clone().applyMatrix4(mesh.matrixWorld));
     });
     if (box.isEmpty()) return;
-    // Room above the head for a crown, which floats there.
-    box.max.y += (box.max.y - box.min.y) * 0.12;
+    // Room above the head for a crown, which floats there, and on a narrow stage room under the feet for the motion
+    // buttons in its bottom-left corner.
+    const bodyHeight = box.max.y - box.min.y;
+    box.max.y += bodyHeight * 0.12;
+    if (this.host.clientWidth < NARROW_STAGE) box.min.y -= bodyHeight * 0.18;
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const height = Math.max(size.y, size.x);

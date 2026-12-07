@@ -6,9 +6,10 @@ import { loadCatalog, loadPlayer, type Catalog, type Collectible, type Player } 
 import { dress } from "@/game/dress";
 import { decodeOutfit, encodeOutfit } from "@/game/share";
 import { SLOTS, wearable } from "@/game/slots";
-import type { Character } from "@/render/character";
+import type { Character, Motion } from "@/render/character";
 import type { Viewer } from "@/render/viewer";
 import { ItemList } from "@/ui/ItemList";
+import { MotionPicker } from "@/ui/MotionPicker";
 import { SlotPicker } from "@/ui/SlotPicker";
 import { Stage } from "@/ui/Stage";
 import { WearingPanel } from "@/ui/WearingPanel";
@@ -57,6 +58,9 @@ export function App() {
   const [tab, setTab] = useState<"items" | "wearing">("items");
   const [busy, setBusy] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [motion, setMotion] = useState<Motion>("idle");
+  const [pendingMotion, setPendingMotion] = useState<Motion | null>(null);
+  const motionRequest = useRef(0);
   const framed = useRef(false);
 
   async function loadByName(who: string, cat: Catalog) {
@@ -141,6 +145,24 @@ export function App() {
     setWearing(player ? lookOf(catalog, player.look) : starterLook(catalog));
   }
 
+  function play(next: Motion) {
+    if (!stage) return;
+    const request = ++motionRequest.current;
+    setPendingMotion(next);
+    stage.character.setMotion(next).then(
+      () => {
+        if (request !== motionRequest.current) return;
+        setMotion(next);
+        setPendingMotion(null);
+      },
+      (e) => {
+        if (request !== motionRequest.current) return;
+        setPendingMotion(null);
+        setError(`An animation could not be loaded: ${message(e)}`);
+      },
+    );
+  }
+
   async function copyLink() {
     await navigator.clipboard.writeText(location.href);
     setCopied(true);
@@ -195,6 +217,7 @@ export function App() {
             }}
             onError={(e) => setError(`The character could not be loaded: ${message(e)}`)}
           />
+          {stage && <MotionPicker playing={motion} pending={pendingMotion} onSelect={play} />}
           {LOOKUP_TEXT[lookup] && (
             <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/40 px-2 py-1 text-xs text-muted-foreground">
               {LOOKUP_TEXT[lookup]}

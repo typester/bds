@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { cachedFetch } from "@/lib/assetCache";
-import { fetchText, IDLE_PATH, pathOfAddress, pathOfGuid, rawUrl, RIG_PATH } from "@/lib/repo";
+import { fetchText, MOTION_PATHS, pathOfAddress, pathOfGuid, rawUrl, RIG_PATH } from "@/lib/repo";
 import { asList, asMap, asRef, parseUnityYaml, type Ref } from "@/lib/unityYaml";
 import { createMaterial, loadMaterialDef, type MaterialDef } from "./materials";
 
@@ -38,6 +38,17 @@ const BODY_SLOTS: Slot[] = ["head", "torso", "arms", "legs", "feet"];
 
 const CROWN_WIDTH = 32;
 const CROWN_HEIGHT = 238;
+
+export type Motion = "idle" | "walk" | "run" | "fastRun";
+
+// Each motion's clip, by its name in the game's FBX; PlayerChar_Run_Fast also holds an "A POSE".
+const MOTION_CLIPS: Record<Motion, string> = { idle: "IDLE", walk: "WALK", run: "RUN_DEFAULT", fastRun: "RUN_FAST" };
+const CROSSFADE_SECONDS = 0.25;
+
+/** The clip of that name, else the first one that is not a reference pose. */
+export function pickClip(clips: THREE.AnimationClip[], name: string): THREE.AnimationClip | null {
+  return clips.find((c) => c.name === name) ?? clips.find((c) => !/pose/i.test(c.name)) ?? null;
+}
 
 // The FBX files name their authoring textures, which are not where the loader would look; the page textures every
 // part from its Unity material instead, so those requests are answered with a blank pixel.
@@ -136,6 +147,9 @@ export class Character {
   private readonly current = new Map<Slot, THREE.Object3D>();
   private readonly requests = new Map<Slot, number>();
   private readonly mixer: THREE.AnimationMixer;
+  private readonly actions = new Map<Motion, THREE.AnimationAction>();
+  private playing: THREE.AnimationAction | null = null;
+  private motionTicket = 0;
   private skin: MaterialDef | null = null;
   private skinColor = new THREE.Color(0.75, 0.75, 0.75);
 
@@ -155,18 +169,37 @@ export class Character {
       m.frustumCulled = false;
     }
     this.mixer = new THREE.AnimationMixer(root);
-    if (idle) this.mixer.clipAction(idle).play();
+    if (idle) {
+      this.playing = this.mixer.clipAction(idle).play();
+      this.actions.set("idle", this.playing);
+    }
   }
 
   static async load(): Promise<Character> {
-    const [rig, idleFbx] = await Promise.all([loadFbx(RIG_PATH), loadFbx(IDLE_PATH)]);
+    const [rig, idleFbx] = await Promise.all([loadFbx(RIG_PATH), loadFbx(MOTION_PATHS.idle)]);
     const root = cloneSkinned(rig) as THREE.Group;
-    const idle = idleFbx.animations.find((a) => a.name === "IDLE") ?? idleFbx.animations[0] ?? null;
-    return new Character(root, idle);
+    return new Character(root, pickClip(idleFbx.animations, MOTION_CLIPS.idle));
   }
 
   update(dt: number) {
     this.mixer.update(dt);
+  }
+
+  /** Blends into a motion, fetching its clip the first time; of calls made while a clip is on its way, the last wins. */
+  async setMotion(motion: Motion) {
+    const ticket = ++this.motionTicket;
+    let action = this.actions.get(motion);
+    if (!action) {
+      const fbx = await loadFbx(MOTION_PATHS[motion]);
+      const clip = pickClip(fbx.animations, MOTION_CLIPS[motion]);
+      if (!clip) throw new Error(`No ${MOTION_CLIPS[motion]} clip in ${MOTION_PATHS[motion]}`);
+      action = this.mixer.clipAction(clip);
+      this.actions.set(motion, action);
+    }
+    if (ticket !== this.motionTicket || action === this.playing) return;
+    action.reset().play();
+    this.playing?.crossFadeTo(action, CROSSFADE_SECONDS, false);
+    this.playing = action;
   }
 
   async setSkin(bodyColorAddress: string, variant: number, color: THREE.Color | null) {

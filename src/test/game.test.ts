@@ -1,8 +1,9 @@
+import { AnimationClip } from "three";
 import { describe, expect, it } from "vitest";
 import { decodeSlots } from "@/game/catalog";
 import { parseColor, parseEmission } from "@/game/dress";
 import { parseLossless } from "@/game/relay";
-import { hairMesh } from "@/render/character";
+import { hairMesh, pickClip } from "@/render/character";
 
 describe("parseLossless", () => {
   it("keeps entity ids past 2^53 exact", () => {
@@ -54,5 +55,16 @@ describe("hairMesh", () => {
     expect(hairMesh(def, "HairBottom")?.guid).toBe("bottom");
     expect(hairMesh(def, "HairFull")?.guid).toBe("base");
     expect(hairMesh(def, "Bald")).toBeNull();
+  });
+});
+
+describe("pickClip", () => {
+  const pose = new AnimationClip("A POSE", 0.04, []);
+  const fast = new AnimationClip("RUN_FAST", 0.67, []);
+
+  it("picks a motion's clip by name, never a reference pose", () => {
+    expect(pickClip([pose, fast], "RUN_FAST")).toBe(fast);
+    expect(pickClip([pose, fast], "RUN")).toBe(fast);
+    expect(pickClip([pose], "RUN_FAST")).toBeNull();
   });
 });

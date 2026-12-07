@@ -3,7 +3,7 @@ import { cachedFetch } from "./assetCache";
 
 interface Index {
   ref: string;
-  base: { rig: string; idle: string };
+  base: { rig: string; idle: string; walk: string; run: string; fastRun: string };
   dirs: string[];
   addresses: Record<string, string>;
   files: Record<string, string>;
@@ -35,7 +35,12 @@ export function pathOfGuid(guid: string): string | null {
 }
 
 export const RIG_PATH = unpack(index.base.rig);
-export const IDLE_PATH = unpack(index.base.idle);
+export const MOTION_PATHS = {
+  idle: unpack(index.base.idle),
+  walk: unpack(index.base.walk),
+  run: unpack(index.base.run),
+  fastRun: unpack(index.base.fastRun),
+};
 
 const texts = new Map<string, Promise<string>>();
 

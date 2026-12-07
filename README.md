@@ -12,6 +12,9 @@ then click any cosmetic to put it on; Premium lists the store's cosmetics, Gone 
 Owned (after a Load) what the character has. Copy link copies a short link to the outfit itself: it names no
 character, so anyone who opens it sees the same outfit.
 
+Idle, Walk, Run and Fast run, in the corner of the view, play the game's own animations, so a cape trails behind a
+running character as it does in the game.
+
 On a phone, the character stays on top and only the list scrolls; Wearing shows what is on. A pinch or the mouse
 wheel zooms toward where it points, two fingers or a right-drag move the view, and a double tap or double click goes
 back to the whole character. The game's files are kept

@@ -1,5 +1,44 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --default-font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-background: #121417;
+  --color-foreground: #e6e8eb;
+  --color-panel: #171a1e;
+  --color-card: #1d2126;
+  --color-border: #2a3038;
+  --color-input: #2f363f;
+  --color-accent: #252b33;
+  --color-accent-foreground: var(--color-foreground);
+  --color-secondary: #252b33;
+  --color-secondary-foreground: var(--color-foreground);
+  --color-popover: #1d2126;
+  --color-popover-foreground: var(--color-foreground);
+  --color-destructive: #ff6b6b;
+  --color-muted: #252b33;
+  --color-muted-foreground: #9aa3ad;
+  --color-primary: #7cc4ff;
+  --color-primary-foreground: #0d1a26;
+  --color-ring: #7cc4ff;
+  --color-stage: #15171a;
+
+  --color-rarity-common: #c9ced4;
+  --color-rarity-uncommon: #7ee0a1;
+  --color-rarity-rare: #6fb6ff;
+  --color-rarity-epic: #c58cff;
+  --color-rarity-legendary: #ffc94d;
+  --color-rarity-mythic: #ff8a5c;
+
+  --radius: 6px;
+}
+
+:root {
+  color-scheme: dark;
+}
+
 html,
 body,
 #root {
@@ -8,7 +47,6 @@ body,
 }
 
 body {
-  background: #15171a;
-  color: #e6e8eb;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--color-background);
+  color: var(--color-foreground);
 }

@@ -45,12 +45,13 @@ export class Viewer {
     const box = new THREE.Box3();
     this.character.root.traverse((o) => {
       const mesh = o as THREE.SkinnedMesh;
-      if (!mesh.isMesh || !mesh.visible) return;
+      if (!mesh.isSkinnedMesh || !mesh.visible) return;
       mesh.computeBoundingBox();
-      const local = mesh.isSkinnedMesh ? mesh.boundingBox! : mesh.geometry.boundingBox!;
-      box.union(local.clone().applyMatrix4(mesh.matrixWorld));
+      box.union(mesh.boundingBox!.clone().applyMatrix4(mesh.matrixWorld));
     });
     if (box.isEmpty()) return;
+    // Room above the head for a crown, which floats there.
+    box.max.y += (box.max.y - box.min.y) * 0.12;
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const height = Math.max(size.y, size.x);

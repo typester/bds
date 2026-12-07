@@ -6,6 +6,7 @@ import { createCelMaterial, type CelParams } from "./celMaterial";
 const SHADER_CEL = "28b5b31d78faf8a48bcf07d21897eff3";
 const SHADER_CEL_DOUBLE = "b6946df7278f41e499ab355a01e9a48f";
 const SHADER_FLAG = "2ba03025ed4488e4d98bf094f3bb3edb";
+const SHADER_URP_LIT = "933532a4fcc9baf4fa0491de14d08ed7";
 
 const textureLoader = new THREE.TextureLoader();
 textureLoader.setCrossOrigin("anonymous");
@@ -44,8 +45,10 @@ function srgb(v: YamlValue | undefined, fallback: [number, number, number]): THR
 }
 
 export interface MaterialDef {
-  kind: "cel" | "flag" | "other";
+  kind: "cel" | "flag" | "lit" | "other";
   params: CelParams;
+  /** URP Lit only: the base colour's alpha, when the surface is transparent (glass lenses). */
+  opacity: number | null;
 }
 
 const defs = new Map<string, Promise<MaterialDef | null>>();
@@ -72,7 +75,14 @@ async function readMaterialDef(guid: string): Promise<MaterialDef | null> {
   const texGuid = (name: string) => asRef(asMap(tex.get(name)).m_Texture)?.guid;
   const flag = (name: string, fallback: boolean) => num(floats.get(name), fallback ? 1 : 0) !== 0;
 
-  const kind = shader === SHADER_CEL || shader === SHADER_CEL_DOUBLE ? "cel" : shader === SHADER_FLAG ? "flag" : "other";
+  const kind =
+    shader === SHADER_CEL || shader === SHADER_CEL_DOUBLE
+      ? "cel"
+      : shader === SHADER_FLAG
+        ? "flag"
+        : shader === SHADER_URP_LIT
+          ? "lit"
+          : "other";
   const [mainTex, emissionMask, specMask] = await Promise.all([
     loadTexture(texGuid("MainTex") ?? texGuid("_BaseMap") ?? texGuid("_MainTex")),
     kind === "cel" ? loadTexture(texGuid("Mask_R_Emission")) : Promise.resolve(null),
@@ -103,7 +113,9 @@ async function readMaterialDef(guid: string): Promise<MaterialDef | null> {
     smoothness: num(floats.get("Vector1_9136f4e1beb54dad8c243c8d0c213c5a"), 0),
     doubleSided: shader === SHADER_CEL_DOUBLE || num(floats.get("_Cull"), 2) === 0,
   };
-  return { kind, params };
+  const transparent = kind === "lit" && num(floats.get("_Surface"), 0) === 1;
+  const opacity = transparent ? num(asMap(colors.get("_BaseColor")).a, 1) : null;
+  return { kind, params, opacity };
 }
 
 export interface MaterialOverrides {
@@ -113,6 +125,15 @@ export interface MaterialOverrides {
 
 export function createMaterial(def: MaterialDef | null, overrides: MaterialOverrides = {}): THREE.Material {
   if (!def) return new THREE.MeshLambertMaterial({ color: 0x888888 });
+  if (def.kind === "lit") {
+    return new THREE.MeshBasicMaterial({
+      map: def.params.mainTex,
+      color: def.params.color,
+      transparent: def.opacity !== null,
+      opacity: def.opacity ?? 1,
+      depthWrite: def.opacity === null,
+    });
+  }
   return createCelMaterial({
     ...def.params,
     color: overrides.color ?? def.params.color,

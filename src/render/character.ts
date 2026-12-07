@@ -35,6 +35,9 @@ const RIG_NODES: Partial<Record<Slot, string>> = {
 
 const BODY_SLOTS: Slot[] = ["head", "torso", "arms", "legs", "feet"];
 
+const CROWN_WIDTH = 32;
+const CROWN_HEIGHT = 238;
+
 // The FBX files name their authoring textures, which are not where the loader would look; the page textures every
 // part from its Unity material instead, so those requests are answered with a blank pixel.
 const BLANK_PIXEL =
@@ -209,14 +212,7 @@ export class Character {
     const def = await loadPartDef(address);
     if (!def || def.hidden) return null;
 
-    let meshRef = def.mesh;
-    if (slot === "hair") {
-      const mask = request?.hairMask ?? "None";
-      if (mask === "Bald") return null;
-      if (mask === "HairFront") meshRef = def.frontMesh ?? def.mesh;
-      if (mask === "HairBottom") meshRef = def.bottomMesh ?? def.mesh;
-      if (mask === "HairFull") meshRef = def.fullMesh ?? def.mesh;
-    }
+    const meshRef = slot === "hair" ? hairMesh(def, request?.hairMask ?? "None") : def.mesh;
     if (!meshRef) return null;
     const source = await this.meshFor(meshRef, slot);
     if (!source) return null;
@@ -231,7 +227,8 @@ export class Character {
     const sourceMaterials = Array.isArray(source.material) ? source.material : [source.material];
     const count = Math.max(sourceMaterials.length, ...source.geometry.groups.map((g) => (g.materialIndex ?? 0) + 1), 1);
     let skinIndex = -1;
-    if (def.showsSkin) {
+    // A part marked showsSkin whose mesh has no sub-mesh to spare for skin (some beards) keeps its own material.
+    if (def.showsSkin && count > clothing.length) {
       skinIndex = sourceMaterials.findIndex((m) => /Body_Default/i.test(m.name));
       if (skinIndex < 0) skinIndex = count - 1;
     }
@@ -257,9 +254,22 @@ export class Character {
   private attach(source: THREE.Mesh, material: THREE.Material | THREE.Material[]): THREE.Object3D {
     const skinned = source as THREE.SkinnedMesh;
     if (!skinned.isSkinnedMesh) {
+      // A crown: the game floats it above the head on its own transform. Here it stands still at that height,
+      // sized from its own bounds, in the root's centimetres.
       const mesh = new THREE.Mesh(source.geometry, material);
-      mesh.applyMatrix4(source.matrixWorld);
-      return mesh;
+      source.geometry.computeBoundingBox();
+      const box = source.geometry.boundingBox!;
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const pivot = new THREE.Group();
+      pivot.rotation.x = -Math.PI / 2;
+      pivot.add(mesh);
+      mesh.position.copy(center).multiplyScalar(-1);
+      const holder = new THREE.Group();
+      holder.add(pivot);
+      holder.scale.setScalar(CROWN_WIDTH / Math.max(size.x, size.y, 1e-6));
+      holder.position.set(0, CROWN_HEIGHT, 0);
+      return holder;
     }
     const bones = skinned.skeleton.bones.map((b) => this.bones.get(b.name) ?? b);
     const skeleton = new THREE.Skeleton(bones, skinned.skeleton.boneInverses.map((m) => m.clone()));
@@ -268,6 +278,22 @@ export class Character {
     mesh.frustumCulled = false;
     mesh.bind(skeleton, skinned.bindMatrix.clone());
     return mesh;
+  }
+}
+
+/** The hair mesh a hat's clothing mask leaves, as HairPart does; none when the hat makes the character bald. */
+export function hairMesh(def: Pick<PartDef, "mesh" | "frontMesh" | "bottomMesh" | "fullMesh">, mask: HairMask): Ref | null {
+  switch (mask) {
+    case "Bald":
+      return null;
+    case "HairFront":
+      return def.frontMesh ?? def.mesh;
+    case "HairBottom":
+      return def.bottomMesh ?? def.mesh;
+    case "HairFull":
+      return def.fullMesh ?? def.mesh;
+    default:
+      return def.mesh;
   }
 }
 

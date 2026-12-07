@@ -114,12 +114,3 @@ export async function dress(character: Character, catalog: Catalog, look: Look) 
     character.setPart("mask", maskRequest),
   ]);
 }
-
-export function lookFromIds(catalog: Catalog, ids: Iterable<number>): Look {
-  const look: Look = new Map();
-  for (const id of ids) {
-    const c = catalog.collectibles.get(id);
-    if (c && !look.has(c.type)) look.set(c.type, c);
-  }
-  return look;
-}

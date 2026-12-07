@@ -5,6 +5,12 @@ capes, worn by your own character the way the game draws it.
 
 Not affiliated with or endorsed by Clockwork Labs.
 
+## Use it
+
+Type a character's name and press Load to start from the way that character looks in the game now. Pick a slot,
+then click any cosmetic to put it on; Premium lists the store's cosmetics, Gone those the store no longer sells, and
+Owned (after a Load) what the character has. Copy link keeps the whole outfit in the address, to send to someone.
+
 ## How it works
 
 The page reads the game's public tables through the community relays (relay.bitcraftsync.app, relay.bitjita.com),
@@ -18,6 +24,8 @@ assets: only code, and an index of the files each cosmetic needs (`src/generated
 npm install
 npm run dev
 ```
+
+`npm test` runs the unit tests; `npm run build` builds `dist/` and fails if any game file ended up in it.
 
 When the game's repository changes, rebuild the index (it clones the repository's metadata, about 8 MB, into
 `.cache/`):

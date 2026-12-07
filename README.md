@@ -12,7 +12,9 @@ then click any cosmetic to put it on; Premium lists the store's cosmetics, Gone 
 Owned (after a Load) what the character has. Copy link copies a short link to the outfit itself: it names no
 character, so anyone who opens it sees the same outfit.
 
-On a phone, the character stays on top and only the list scrolls; Wearing shows what is on. The game's files are kept
+On a phone, the character stays on top and only the list scrolls; Wearing shows what is on. A pinch or the mouse
+wheel zooms toward where it points, two fingers or a right-drag move the view, and a double tap or double click goes
+back to the whole character. The game's files are kept
 in the browser after the first visit (over https or on localhost), so later visits draw at once.
 
 ## How it works

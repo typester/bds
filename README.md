@@ -9,7 +9,11 @@ Not affiliated with or endorsed by Clockwork Labs.
 
 Type a character's name and press Load to start from the way that character looks in the game now. Pick a slot,
 then click any cosmetic to put it on; Premium lists the store's cosmetics, Gone those the store no longer sells, and
-Owned (after a Load) what the character has. Copy link keeps the whole outfit in the address, to send to someone.
+Owned (after a Load) what the character has. Copy link copies a short link to the outfit itself: it names no
+character, so anyone who opens it sees the same outfit.
+
+On a phone, the character stays on top and only the list scrolls; Wearing shows what is on. The game's files are kept
+in the browser after the first visit (over https or on localhost), so later visits draw at once.
 
 ## How it works
 

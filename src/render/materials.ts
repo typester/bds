@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { cachedFetch } from "@/lib/assetCache";
 import { fetchText, pathOfGuid, rawUrl } from "@/lib/repo";
 import { asMap, asRef, namedEntries, parseUnityYaml, type YamlValue } from "@/lib/unityYaml";
 import { createCelMaterial, type CelParams } from "./celMaterial";
@@ -12,22 +13,27 @@ const textureLoader = new THREE.TextureLoader();
 textureLoader.setCrossOrigin("anonymous");
 const textures = new Map<string, Promise<THREE.Texture | null>>();
 
+async function loadImageTexture(url: string): Promise<THREE.Texture> {
+  const response = await cachedFetch(url);
+  if (!response.ok) throw new Error(`${response.status} for ${url}`);
+  const objectUrl = URL.createObjectURL(await response.blob());
+  try {
+    const t = await textureLoader.loadAsync(objectUrl);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 function loadTexture(guid: string | undefined): Promise<THREE.Texture | null> {
   if (!guid) return Promise.resolve(null);
   let p = textures.get(guid);
   if (!p) {
     const path = pathOfGuid(guid);
-    p = path
-      ? textureLoader.loadAsync(rawUrl(path)).then(
-          (t) => {
-            t.colorSpace = THREE.SRGBColorSpace;
-            t.wrapS = t.wrapT = THREE.RepeatWrapping;
-            t.anisotropy = 4;
-            return t;
-          },
-          () => null,
-        )
-      : Promise.resolve(null);
+    p = path ? loadImageTexture(rawUrl(path)).catch(() => null) : Promise.resolve(null);
     textures.set(guid, p);
   }
   return p;

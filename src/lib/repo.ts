@@ -1,4 +1,5 @@
 import rawIndex from "@/generated/index.json";
+import { cachedFetch } from "./assetCache";
 
 interface Index {
   ref: string;
@@ -6,6 +7,7 @@ interface Index {
   dirs: string[];
   addresses: Record<string, string>;
   files: Record<string, string>;
+  numbers: Record<string, number[]>;
 }
 
 const index = rawIndex as Index;
@@ -40,7 +42,7 @@ const texts = new Map<string, Promise<string>>();
 export function fetchText(path: string): Promise<string> {
   let p = texts.get(path);
   if (!p) {
-    p = fetch(rawUrl(path)).then((r) => {
+    p = cachedFetch(rawUrl(path)).then((r) => {
       if (!r.ok) throw new Error(`${r.status} for ${path}`);
       return r.text();
     });
@@ -53,4 +55,9 @@ export function fetchText(path: string): Promise<string> {
 export function iconUrl(iconAssetName: string): string | null {
   const path = pathOfAddress(`Sprites/${iconAssetName}`);
   return path ? rawUrl(path) : null;
+}
+
+/** The collectible ids of a type in their short-link order (see scripts/numbering.ts). */
+export function linkNumbers(type: number): number[] {
+  return index.numbers[String(type)] ?? [];
 }

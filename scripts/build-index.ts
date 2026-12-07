@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { mergeNumbers } from "./numbering.ts";
 
 const REPO = "https://github.com/clockworklabs/BitCraftPublic.git";
 const root = path.resolve(import.meta.dirname, "..");
@@ -133,16 +134,22 @@ function main() {
     }
   }
 
+  const idsByType = new Map<number, number[]>();
   const collectibles = path.join(assets, "_Project", "StaticData", "ScriptableObjects", "Collectible");
   for (const file of fs.readdirSync(collectibles)) {
     if (!file.endsWith(".asset")) continue;
     const text = fs.readFileSync(path.join(collectibles, file), "utf8");
     const type = Number(/\n  type: (\d+)/.exec(text)?.[1]);
+    const id = Number(/\n  id: (-?\d+)/.exec(text)?.[1]);
+    if (!DRESSED_TYPES.has(type)) continue;
+    if (Number.isFinite(id)) idsByType.set(type, [...(idsByType.get(type) ?? []), id]);
     const icon = /\n  iconAssetName: (.*)\n/.exec(text)?.[1].trim();
-    if (!DRESSED_TYPES.has(type) || !icon) continue;
+    if (!icon) continue;
     const guid = addressOf.get(`Sprites/${icon}`);
     if (guid) addRoot(`Sprites/${icon}`, guid);
   }
+  const previous = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")).numbers : undefined;
+  const numbers = mergeNumbers(previous, idsByType);
 
   for (const p of [RIG, IDLE]) {
     if (!fs.existsSync(path.join(clone, `${p}.meta`))) throw new Error(`${p} is not in the repository at ${commit}`);
@@ -165,7 +172,7 @@ function main() {
   const sorted = <T>(entries: [string, T][]) => entries.sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const addresses = Object.fromEntries(sorted([...roots].map(([a, p]) => [a, pack(p)])));
   const files = Object.fromEntries(sorted([...keep].map(([g, p]) => [g, pack(p)])));
-  const index = { ref: commit, base: { rig: pack(RIG), idle: pack(IDLE) }, dirs, addresses, files };
+  const index = { ref: commit, base: { rig: pack(RIG), idle: pack(IDLE) }, dirs, addresses, files, numbers };
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(index) + "\n");
 
@@ -176,6 +183,7 @@ function main() {
   }
   console.log(`commit ${commit}`);
   console.log(`${roots.size} addresses, ${keep.size} referenced files: ${[...kinds].map(([k, n]) => `${n} ${k}`).join(", ")}`);
+  console.log(`link numbers: ${Object.entries(numbers).map(([t, ids]) => `type ${t} ${ids.length}`).join(", ")}`);
   console.log(`${(fs.statSync(out).size / 1024).toFixed(0)} KB written to ${path.relative(root, out)}`);
   if (missing.length) console.log(`${missing.length} references not found, e.g.\n  ${missing.slice(0, 8).join("\n  ")}`);
 }

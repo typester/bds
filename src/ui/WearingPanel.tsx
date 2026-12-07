@@ -17,7 +17,7 @@ export function WearingPanel({
 }) {
   return (
     <div className="p-3">
-      <h2 className="mb-2 px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Wearing</h2>
+      <h2 className="mb-2 hidden px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase md:block">Wearing</h2>
       <ul className="space-y-0.5">
         {SLOTS.map((slot) => {
           const id = wearing.get(slot.type);

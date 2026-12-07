@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Link2, RotateCcw } from "lucide-react";
+import { Check, Link2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { loadCatalog, loadPlayer, type Catalog, type Collectible, type Player } from "@/game/catalog";
 import { dress } from "@/game/dress";
+import { decodeOutfit, encodeOutfit } from "@/game/share";
 import { SLOTS, wearable } from "@/game/slots";
 import type { Character } from "@/render/character";
 import type { Viewer } from "@/render/viewer";
 import { ItemList } from "@/ui/ItemList";
+import { SlotPicker } from "@/ui/SlotPicker";
 import { Stage } from "@/ui/Stage";
 import { WearingPanel } from "@/ui/WearingPanel";
 
@@ -30,10 +32,6 @@ function starterLook(catalog: Catalog): Wearing {
   return lookOf(catalog, starters.map((c) => c.id));
 }
 
-function hashParams(): URLSearchParams {
-  return new URLSearchParams(location.hash.slice(1));
-}
-
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -53,44 +51,39 @@ export function App() {
   const [stage, setStage] = useState<{ viewer: Viewer; character: Character } | null>(null);
   const [player, setPlayer] = useState<Player | null>(null);
   const [lookup, setLookup] = useState<Lookup>("idle");
-  const [name, setName] = useState(() => hashParams().get("c") ?? "");
+  const [name, setName] = useState("");
   const [wearing, setWearing] = useState<Wearing | null>(null);
   const [slotKey, setSlotKey] = useState("torso");
+  const [tab, setTab] = useState<"items" | "wearing">("items");
   const [busy, setBusy] = useState(true);
   const [copied, setCopied] = useState(false);
   const framed = useRef(false);
 
-  async function loadByName(who: string, override: Wearing | null, cat: Catalog) {
+  async function loadByName(who: string, cat: Catalog) {
     setLookup("loading");
     let found: Player | null;
     try {
       found = await loadPlayer(who, cat);
     } catch {
       setLookup("failed");
-      setWearing((prev) => override ?? prev ?? starterLook(cat));
       return;
     }
     if (!found) {
       setLookup("notFound");
-      setWearing((prev) => override ?? prev ?? starterLook(cat));
       return;
     }
     setPlayer(found);
     setName(found.name);
     setLookup("idle");
-    setWearing(override ?? lookOf(cat, found.look));
+    setWearing(lookOf(cat, found.look));
   }
 
   useEffect(() => {
     loadCatalog().then(
       (cat) => {
         setCatalog(cat);
-        const params = hashParams();
-        const who = params.get("c");
-        const ids = params.get("w");
-        const fromUrl = ids ? lookOf(cat, ids.split(",").map(Number)) : null;
-        if (who) void loadByName(who, fromUrl, cat);
-        else setWearing(fromUrl ?? starterLook(cat));
+        const ids = decodeOutfit(location.hash.slice(1));
+        setWearing(ids ? lookOf(cat, ids) : starterLook(cat));
       },
       (e) => setError(`The game's data could not be reached: ${message(e)}`),
     );
@@ -126,12 +119,8 @@ export function App() {
   }, [stage, catalog, wearing]);
 
   useEffect(() => {
-    if (!wearing) return;
-    const params = new URLSearchParams();
-    if (player) params.set("c", player.name);
-    params.set("w", [...wearing.values()].join(","));
-    history.replaceState(null, "", `#${params.toString().replaceAll("%2C", ",")}`);
-  }, [wearing, player]);
+    if (wearing) history.replaceState(null, "", `#${encodeOutfit(wearing)}`);
+  }, [wearing]);
 
   const slot = SLOTS.find((s) => s.key === slotKey) ?? SLOTS[0];
 
@@ -158,51 +147,88 @@ export function App() {
     setTimeout(() => setCopied(false), 1500);
   }
 
+  const lookupFailed = lookup === "notFound" || lookup === "failed";
+
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-panel px-4 py-2">
-        <span className="font-semibold tracking-tight">Dressing Room</span>
+    <div className="flex h-dvh flex-col">
+      <header className="flex shrink-0 items-center gap-2 border-b border-border bg-panel px-3 py-2 md:gap-3 md:px-4">
+        <span className="hidden font-semibold tracking-tight md:inline">Dressing Room</span>
         <form
-          className="flex items-center gap-2 md:ml-4"
+          className="flex min-w-0 flex-1 items-center gap-2 md:ml-4 md:flex-none"
           onSubmit={(e) => {
             e.preventDefault();
-            if (catalog && name.trim()) void loadByName(name.trim(), null, catalog);
+            if (catalog && name.trim()) void loadByName(name.trim(), catalog);
           }}
         >
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Character name" className="w-44" />
+          <Input
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (lookupFailed) setLookup("idle");
+            }}
+            placeholder="Character name"
+            aria-invalid={lookupFailed || undefined}
+            className="min-w-0 flex-1 md:w-44 md:flex-none"
+          />
           <Button type="submit" variant="secondary" disabled={!catalog || lookup === "loading"}>
             Load
           </Button>
         </form>
-        {LOOKUP_TEXT[lookup] && <span className="text-xs text-muted-foreground">{LOOKUP_TEXT[lookup]}</span>}
-        <div className="ml-auto flex items-center gap-2">
-          <Button variant="outline" onClick={reset} disabled={!catalog}>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2">
+          <Button variant="outline" onClick={reset} disabled={!catalog} aria-label="Reset">
             <RotateCcw />
-            Reset
+            <span className="hidden md:inline">Reset</span>
           </Button>
-          <Button variant="outline" onClick={() => void copyLink()}>
-            <Link2 />
-            {copied ? "Copied" : "Copy link"}
+          <Button variant="outline" onClick={() => void copyLink()} aria-label="Copy link">
+            {copied ? <Check /> : <Link2 />}
+            <span className="hidden md:inline">{copied ? "Copied" : "Copy link"}</span>
           </Button>
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[320px_minmax(0,1fr)_260px]">
-        <aside className="order-2 flex min-h-[60vh] flex-col border-border bg-panel md:order-1 md:min-h-0 md:border-r">
-          <div className="grid grid-cols-3 gap-1 border-b border-border p-2">
-            {SLOTS.map((s) => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => setSlotKey(s.key)}
-                className={`rounded-md px-2 py-1.5 text-sm transition-colors ${
-                  s.key === slot.key ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
+      <div className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[320px_minmax(0,1fr)_260px] md:grid-rows-[minmax(0,1fr)]">
+        <main className="relative h-[45dvh] shrink-0 bg-stage md:order-2 md:h-auto">
+          <Stage
+            onReady={(viewer, character) => {
+              if (import.meta.env.DEV) Object.assign(window, { viewer });
+              setStage({ viewer, character });
+            }}
+            onError={(e) => setError(`The character could not be loaded: ${message(e)}`)}
+          />
+          {LOOKUP_TEXT[lookup] && (
+            <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/40 px-2 py-1 text-xs text-muted-foreground">
+              {LOOKUP_TEXT[lookup]}
+            </span>
+          )}
+          {(busy || !catalog) && !error && (
+            <span className="pointer-events-none absolute top-3 right-3 rounded-md bg-black/40 px-2 py-1 text-xs text-muted-foreground">
+              Loading…
+            </span>
+          )}
+          {error && (
+            <div className="absolute inset-x-4 top-12 mx-auto max-w-md rounded-lg border border-border bg-card p-3 text-sm">{error}</div>
+          )}
+        </main>
+
+        <div className="flex shrink-0 border-b border-border bg-panel md:hidden">
+          {(["items", "wearing"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={`h-10 flex-1 text-sm transition-colors ${
+                tab === t ? "border-b-2 border-primary text-foreground" : "border-b-2 border-transparent text-muted-foreground"
+              }`}
+            >
+              {t === "items" ? "Items" : "Wearing"}
+            </button>
+          ))}
+        </div>
+
+        <aside
+          className={`${tab === "items" ? "flex" : "hidden"} min-h-0 flex-1 flex-col bg-panel md:order-1 md:flex md:border-r md:border-border`}
+        >
+          <SlotPicker selected={slot.key} onSelect={setSlotKey} />
           {catalog && (
             <ItemList
               catalog={catalog}
@@ -214,32 +240,25 @@ export function App() {
           )}
         </aside>
 
-        <main className="relative order-1 h-[55vh] bg-stage md:order-2 md:h-auto">
-          <Stage
-            onReady={(viewer, character) => {
-              if (import.meta.env.DEV) Object.assign(window, { viewer });
-              setStage({ viewer, character });
-            }}
-            onError={(e) => setError(`The character could not be loaded: ${message(e)}`)}
-          />
-          {(busy || !catalog) && !error && (
-            <span className="pointer-events-none absolute top-3 right-3 rounded-md bg-black/40 px-2 py-1 text-xs text-muted-foreground">
-              Loading…
-            </span>
-          )}
-          {error && (
-            <div className="absolute inset-x-4 top-4 mx-auto max-w-md rounded-lg border border-border bg-card p-3 text-sm">{error}</div>
-          )}
-        </main>
-
-        <aside className="order-3 overflow-y-auto border-border bg-panel md:border-l">
+        <aside
+          className={`${tab === "wearing" ? "block" : "hidden"} min-h-0 flex-1 overflow-y-auto bg-panel md:order-3 md:block md:border-l md:border-border`}
+        >
           {catalog && wearing && (
-            <WearingPanel catalog={catalog} wearing={wearing} selected={slot.key} onSelect={setSlotKey} onRemove={remove} />
+            <WearingPanel
+              catalog={catalog}
+              wearing={wearing}
+              selected={slot.key}
+              onSelect={(key) => {
+                setSlotKey(key);
+                setTab("items");
+              }}
+              onRemove={remove}
+            />
           )}
         </aside>
       </div>
 
-      <footer className="shrink-0 border-t border-border px-4 py-1.5 text-[11px] text-muted-foreground">
+      <footer className="shrink-0 border-t border-border px-3 py-1 text-[10px] leading-snug text-muted-foreground md:px-4 md:py-1.5 md:text-[11px]">
         Based on BitCraft assets by Clockwork Labs, loaded from{" "}
         <a className="underline-offset-2 hover:underline" href="https://github.com/clockworklabs/BitCraftPublic">
           clockworklabs/BitCraftPublic

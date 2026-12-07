@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
+import { cachedFetch } from "@/lib/assetCache";
 import { fetchText, IDLE_PATH, pathOfAddress, pathOfGuid, rawUrl, RIG_PATH } from "@/lib/repo";
 import { asList, asMap, asRef, parseUnityYaml, type Ref } from "@/lib/unityYaml";
 import { createMaterial, loadMaterialDef, type MaterialDef } from "./materials";
@@ -50,7 +51,11 @@ const fbxCache = new Map<string, Promise<THREE.Group>>();
 function loadFbx(path: string): Promise<THREE.Group> {
   let p = fbxCache.get(path);
   if (!p) {
-    p = fbxLoader.loadAsync(rawUrl(path));
+    const url = rawUrl(path);
+    p = cachedFetch(url).then(async (r) => {
+      if (!r.ok) throw new Error(`${r.status} for ${path}`);
+      return fbxLoader.parse(await r.arrayBuffer(), url.slice(0, url.lastIndexOf("/") + 1));
+    });
     p.catch(() => fbxCache.delete(path));
     fbxCache.set(path, p);
   }

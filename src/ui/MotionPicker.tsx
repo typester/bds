@@ -1,25 +1,30 @@
-import type { Motion } from "@/render/character";
+import type { StageMotion } from "@/render/viewer";
 
-const MOTIONS: { key: Motion; label: string }[] = [
+const MOTIONS: { key: StageMotion; label: string }[] = [
   { key: "idle", label: "Idle" },
   { key: "walk", label: "Walk" },
   { key: "run", label: "Run" },
   { key: "fastRun", label: "Fast run" },
 ];
 
+// A mount only idles or runs.
+const MOUNTED: StageMotion[] = ["idle", "run"];
+
 /** The motions, one row over the stage's bottom-left corner; the one whose clip is on its way pulses. */
 export function MotionPicker({
   playing,
   pending,
+  mounted,
   onSelect,
 }: {
-  playing: Motion;
-  pending: Motion | null;
-  onSelect: (motion: Motion) => void;
+  playing: StageMotion;
+  pending: StageMotion | null;
+  mounted: boolean;
+  onSelect: (motion: StageMotion) => void;
 }) {
   return (
     <div className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] gap-0.5 overflow-x-auto rounded-lg bg-black/45 p-[3px] [scrollbar-width:none]">
-      {MOTIONS.map((m) => (
+      {MOTIONS.filter((m) => !mounted || MOUNTED.includes(m.key)).map((m) => (
         <button
           key={m.key}
           type="button"

@@ -3,7 +3,7 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Catalog, Collectible } from "@/game/catalog";
-import { itemsOfType, storeStatus } from "@/game/slots";
+import { itemsOfSlot, storeStatus, type SlotDef } from "@/game/slots";
 import { ItemIcon } from "./ItemIcon";
 import { rarityClass, rarityName } from "./rarity";
 
@@ -11,13 +11,13 @@ type Filter = "all" | "premium" | "gone" | "owned";
 
 export function ItemList({
   catalog,
-  type,
+  slot,
   wornId,
   owned,
   onWear,
 }: {
   catalog: Catalog;
-  type: number;
+  slot: SlotDef;
   wornId: number | undefined;
   owned: Set<number> | null;
   onWear: (item: Collectible) => void;
@@ -26,7 +26,7 @@ export function ItemList({
   const [filter, setFilter] = useState<Filter>("all");
   const effective = filter === "owned" && !owned ? "all" : filter;
 
-  const all = useMemo(() => itemsOfType(catalog, type), [catalog, type]);
+  const all = useMemo(() => itemsOfSlot(catalog, slot), [catalog, slot]);
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
     return all.filter((c) => {

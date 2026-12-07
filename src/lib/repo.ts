@@ -1,16 +1,54 @@
 import rawIndex from "@/generated/index.json";
 import { cachedFetch } from "./assetCache";
 
+export interface MountSpring {
+  roots: string[];
+  updateRate: number;
+  damping: number;
+  elasticity: number;
+  stiffness: number;
+  inert: number;
+  friction: number;
+  radius: number;
+  endLength: number;
+  blendWeight: number;
+  endOffset: number[];
+  gravity: number[];
+  force: number[];
+}
+
+/** A clip of an FBX, by the local file ID Unity gave it (src/lib/unityId.ts). */
+export interface ClipRef {
+  file: string;
+  id: string;
+}
+
+/** An animal a character can ride, as scripts/mounts.ts reads it from the game's prefabs. */
+export interface MountDef {
+  id: number;
+  fbx: string;
+  /** The model's place and size in its prefab, in the game's metres. */
+  position: [number, number, number];
+  scale: number;
+  /** Mesh name → material GUIDs, one per sub-mesh. */
+  materials: Record<string, string[]>;
+  seat: string;
+  idle: ClipRef;
+  run: ClipRef;
+  springBones: MountSpring[];
+}
+
 interface Index {
   ref: string;
-  base: { rig: string; idle: string; walk: string; run: string; fastRun: string };
+  base: { rig: string; idle: string; walk: string; run: string; fastRun: string; mountedIdle: string; mountedRun: string };
   dirs: string[];
   addresses: Record<string, string>;
   files: Record<string, string>;
   numbers: Record<string, number[]>;
+  mounts: MountDef[];
 }
 
-const index = rawIndex as Index;
+const index = rawIndex as unknown as Index;
 
 export const REPO_REF = index.ref;
 const RAW = `https://raw.githubusercontent.com/clockworklabs/BitCraftPublic/${index.ref}/Assets/`;
@@ -41,6 +79,19 @@ export const MOTION_PATHS = {
   run: unpack(index.base.run),
   fastRun: unpack(index.base.fastRun),
 };
+export const MOUNTED_PATHS = { idle: unpack(index.base.mountedIdle), run: unpack(index.base.mountedRun) };
+
+const mounts = new Map<number, MountDef>(
+  index.mounts.map((m) => [
+    m.id,
+    { ...m, fbx: unpack(m.fbx), idle: { ...m.idle, file: unpack(m.idle.file) }, run: { ...m.run, file: unpack(m.run.file) } },
+  ]),
+);
+
+/** The animal a collectible (a deployable or its appearance) seats the character on, if it is one this page knows. */
+export function mountOf(collectibleId: number): MountDef | null {
+  return mounts.get(collectibleId) ?? null;
+}
 
 const texts = new Map<string, Promise<string>>();
 

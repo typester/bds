@@ -4,3 +4,5 @@ dist/
 # metadata, which this project never publishes.
 .cache/
 .DS_Store
+# Local tools that read the installed game, never published.
+/local/

@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { resolveMounts, type ClientPrefab } from "./mounts.ts";
 import { mergeNumbers } from "./numbering.ts";
 
 const REPO = "https://github.com/clockworklabs/BitCraftPublic.git";
@@ -22,10 +23,16 @@ const SPARSE = [
   "/Assets/_Project/StaticAssets/Materials/**/*.mat",
   "/Assets/AddressableAssetsData/AssetGroups/*.asset",
   "/Assets/_Project/StaticData/ScriptableObjects/Collectible/*.asset",
+  "/Assets/_Project/StaticData/ScriptableObjects/Collectible/*.meta",
+  "/Assets/_Project/StaticData/ScriptableObjects/Deployable/*.asset",
+  "/Assets/_Project/StaticData/ScriptableObjects/DeployableAppearanceOverride/*.asset",
+  "/Assets/_Project/StaticAssets/_AddressedAssets/Prefabs/Vehicles/*.prefab",
+  "/Assets/_Project/StaticAssets/FBXs/Mounts/**/*.controller",
 ];
 
-// The collectible types this page dresses (collectible_desc.collectible_type tags).
-const DRESSED_TYPES = new Set([1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 13, 16, 18, 24, 25]);
+// The collectible types this page dresses or seats the character on (collectible_desc.collectible_type tags):
+// 14 deployables and 23 their appearances, for the mounts.
+const DRESSED_TYPES = new Set([1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 13, 14, 16, 18, 23, 24, 25]);
 
 const RIG = "Assets/_Project/StaticAssets/FBXs/Character/PlayerCharGeneric_VisualRig.fbx";
 // The clips the game's player animator plays standing, walking and running (PlayerCharacterAnimatorController's Idle
@@ -36,6 +43,9 @@ const MOTIONS = {
   walk: `${TRAVERSAL}/PlayerChar_Walk.fbx`,
   run: `${TRAVERSAL}/PlayerChar_Run_Default.fbx`,
   fastRun: `${TRAVERSAL}/PlayerChar_Run_Fast.fbx`,
+  // A rider's, on a horse, a goat or a deer alike: HorseRiding-Idle and HorseRiding-Move.
+  mountedIdle: "Assets/_Project/StaticAssets/FBXs/Character/PlayerCharGeneric_Animations_Mount/PlayerChar_Mounted_Idle.fbx",
+  mountedRun: "Assets/_Project/StaticAssets/FBXs/Character/PlayerCharGeneric_Animations_Mount/PlayerChar_Mounted_Run.fbx",
 };
 
 function git(...args: string[]): string {
@@ -72,10 +82,12 @@ function guidsIn(text: string): string[] {
 // A material's live textures: the cel shader reads only its first three slots, the others are leftovers of older
 // graphs; the last two are the flag and fallback shaders' base textures.
 const LIVE_TEXTURES = ["MainTex", "Mask_R_Emission", "Texture2D_4e230a29ff8a4480b312afa2ee6020df", "_BaseMap", "_BaseTexture"];
+const CEL_SHADER = "28b5b31d78faf8a48bcf07d21897eff3";
 
 function materialReferences(text: string): string[] {
   const refs: string[] = [];
-  for (const name of LIVE_TEXTURES) {
+  const cel = new RegExp(`m_Shader: \\{[^}]*guid: ${CEL_SHADER}`).test(text);
+  for (const name of cel ? LIVE_TEXTURES.slice(0, 3) : LIVE_TEXTURES) {
     const m = new RegExp(`- ${name}:\\n\\s+m_Texture: \\{[^}]*guid: ([0-9a-f]{32})`).exec(text);
     if (m) refs.push(m[1]);
   }
@@ -159,6 +171,11 @@ function main() {
   const previous = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")).numbers : undefined;
   const numbers = mergeNumbers(previous, idsByType);
 
+  const client = JSON.parse(fs.readFileSync(path.join(root, "scripts", "mounts-client.json"), "utf8")) as Record<string, ClientPrefab>;
+  const { mounts, problems } = resolveMounts({ clone, pathOf, addressOf }, client);
+  if (problems.length) throw new Error(`mounts:\n  ${problems.join("\n  ")}`);
+  for (const m of mounts) for (const guids of Object.values(m.materials)) for (const g of guids) follow(g, m.prefab);
+
   for (const p of [RIG, ...Object.values(MOTIONS)]) {
     if (!fs.existsSync(path.join(clone, `${p}.meta`))) throw new Error(`${p} is not in the repository at ${commit}`);
   }
@@ -181,7 +198,18 @@ function main() {
   const addresses = Object.fromEntries(sorted([...roots].map(([a, p]) => [a, pack(p)])));
   const files = Object.fromEntries(sorted([...keep].map(([g, p]) => [g, pack(p)])));
   const base = { rig: pack(RIG), ...Object.fromEntries(Object.entries(MOTIONS).map(([m, p]) => [m, pack(p)])) };
-  const index = { ref: commit, base, dirs, addresses, files, numbers };
+  const mountEntries = mounts.map((m) => ({
+    id: m.collectible,
+    fbx: pack(m.fbx),
+    position: m.position,
+    scale: m.scale,
+    materials: m.materials,
+    seat: m.seat,
+    idle: { file: pack(m.idle.file), id: m.idle.id },
+    run: { file: pack(m.run.file), id: m.run.id },
+    springBones: m.springBones,
+  }));
+  const index = { ref: commit, base, dirs, addresses, files, numbers, mounts: mountEntries };
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(index) + "\n");
 
@@ -193,6 +221,7 @@ function main() {
   console.log(`commit ${commit}`);
   console.log(`${roots.size} addresses, ${keep.size} referenced files: ${[...kinds].map(([k, n]) => `${n} ${k}`).join(", ")}`);
   console.log(`link numbers: ${Object.entries(numbers).map(([t, ids]) => `type ${t} ${ids.length}`).join(", ")}`);
+  console.log(`${mounts.length} mounts`);
   console.log(`${(fs.statSync(out).size / 1024).toFixed(0)} KB written to ${path.relative(root, out)}`);
   if (missing.length) console.log(`${missing.length} references not found, e.g.\n  ${missing.slice(0, 8).join("\n  ")}`);
 }

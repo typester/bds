@@ -145,6 +145,27 @@ export function parseUnityYaml(text: string, type: string): YamlMap {
   return {};
 }
 
+export interface UnityDocument {
+  classId: number;
+  fileId: string;
+  type: string;
+  value: YamlMap;
+}
+
+/** Every document of a prefab or a controller, with the class and local file ID its "--- !u!<class> &<id>" header gives. */
+export function parseUnityDocuments(text: string): UnityDocument[] {
+  const out: UnityDocument[] = [];
+  const parts = text.split(/^--- !u!(\d+) &(-?\d+)(?: stripped)?[ \t]*$/m);
+  for (let i = 1; i + 2 < parts.length; i += 3) {
+    const root = new Parser(logicalLines(parts[i + 2])).parseBlock(0);
+    if (typeof root !== "object" || Array.isArray(root)) continue;
+    const [type, value] = Object.entries(root)[0] ?? [];
+    if (!type || !value || typeof value !== "object" || Array.isArray(value)) continue;
+    out.push({ classId: Number(parts[i]), fileId: parts[i + 1], type, value });
+  }
+  return out;
+}
+
 export interface Ref {
   fileID: string;
   guid?: string;

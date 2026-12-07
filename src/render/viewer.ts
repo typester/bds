@@ -1,12 +1,22 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { Character } from "./character";
+import type { MountDef } from "@/lib/repo";
+import { Character, type Motion } from "./character";
 import { light } from "./celMaterial";
+import { Mount } from "./mount";
 
 // The key light keeps this direction relative to the camera, so the side in view is the lit one.
 const LIGHT_IN_VIEW = new THREE.Vector3(-0.45, 0.55, 0.7).normalize();
 // Below this width (px) the centred character reaches the motion buttons.
 const NARROW_STAGE = 600;
+// A mounted character is framed from this far round to its left, so the animal's length shows.
+const MOUNTED_VIEW_ANGLE = THREE.MathUtils.degToRad(35);
+
+/** What the stage's buttons pick; on a mount, anything but idle is the mount's run. */
+export type StageMotion = Extract<Motion, "idle" | "walk" | "run" | "fastRun">;
+
+const seatPosition = new THREE.Vector3();
+const seatQuaternion = new THREE.Quaternion();
 
 export class Viewer {
   readonly renderer: THREE.WebGLRenderer;
@@ -14,6 +24,9 @@ export class Viewer {
   readonly camera = new THREE.PerspectiveCamera(30, 1, 0.01, 1000);
   readonly controls: OrbitControls;
   character: Character | null = null;
+  mount: Mount | null = null;
+  private motion: StageMotion = "idle";
+  private mountTicket = 0;
   private readonly timer = new THREE.Timer();
   private readonly resizeObserver: ResizeObserver;
   private frame = 0;
@@ -51,17 +64,60 @@ export class Viewer {
     return character;
   }
 
-  /** Frames the character from the front, after its parts are on. */
+  /** Seats the character on a mount, or with null puts it back on its feet; of quick calls, the last wins. */
+  async setMount(def: MountDef | null) {
+    const ticket = ++this.mountTicket;
+    if (this.mount?.def === def) return;
+    const mount = def ? await Mount.load(def) : null;
+    if (ticket !== this.mountTicket) {
+      mount?.dispose();
+      return;
+    }
+    this.mount?.dispose();
+    this.mount = mount;
+    if (mount) this.scene.add(mount.root);
+    else this.character?.stand();
+    this.mount?.update(0);
+    await this.setMotion(this.motion);
+    if (ticket !== this.mountTicket) return;
+    this.character?.finishBlend();
+    this.frameCharacter();
+  }
+
+  /** Plays a motion; on a mount the animal idles or runs and the character rides it, as the game's horse riding. */
+  async setMotion(motion: StageMotion) {
+    this.motion = motion;
+    if (!this.character) return;
+    if (this.mount) {
+      const running = motion !== "idle";
+      this.mount.setRunning(running);
+      await this.character.setMotion(running ? "mountedRun" : "mountedIdle", this.mount.lead);
+    } else {
+      await this.character.setMotion(motion);
+    }
+  }
+
+  /** Frames the character (and its mount) from the front, or on a mount from the front-left, after its parts are on. */
   frameCharacter() {
     if (!this.character) return;
-    this.character.root.updateMatrixWorld(true);
+    if (this.mount) {
+      this.mount.seatPose(seatPosition, seatQuaternion);
+      this.character.follow(seatPosition, seatQuaternion);
+    }
+    this.scene.updateMatrixWorld(true);
     const box = new THREE.Box3();
+    const add = (mesh: THREE.Mesh) => {
+      const skinned = mesh as THREE.SkinnedMesh;
+      if (!mesh.visible) return;
+      if (skinned.isSkinnedMesh) {
+        skinned.computeBoundingBox();
+        box.union(skinned.boundingBox!.clone().applyMatrix4(skinned.matrixWorld));
+      }
+    };
     this.character.root.traverse((o) => {
-      const mesh = o as THREE.SkinnedMesh;
-      if (!mesh.isSkinnedMesh || !mesh.visible) return;
-      mesh.computeBoundingBox();
-      box.union(mesh.boundingBox!.clone().applyMatrix4(mesh.matrixWorld));
+      if ((o as THREE.Mesh).isMesh) add(o as THREE.Mesh);
     });
+    for (const mesh of this.mount?.meshes() ?? []) add(mesh);
     if (box.isEmpty()) return;
     // Room above the head for a crown, which floats there, and on a narrow stage room under the feet for the motion
     // buttons in its bottom-left corner.
@@ -70,19 +126,23 @@ export class Viewer {
     if (this.host.clientWidth < NARROW_STAGE) box.min.y -= bodyHeight * 0.18;
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
-    const height = Math.max(size.y, size.x);
+    const angle = this.mount ? MOUNTED_VIEW_ANGLE : 0;
+    const across = Math.abs(Math.cos(angle)) * size.x + Math.abs(Math.sin(angle)) * size.z;
+    const height = Math.max(size.y, across / Math.max(this.camera.aspect, 1e-6));
     const distance = height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) * 1.15;
     this.camera.near = distance / 100;
     this.camera.far = distance * 100;
-    this.camera.position.set(center.x, center.y, center.z + distance);
+    this.camera.position.set(center.x + Math.sin(angle) * distance, center.y, center.z + Math.cos(angle) * distance);
     this.camera.updateProjectionMatrix();
     this.controls.target.copy(center);
     this.controls.minDistance = distance * 0.12;
     this.controls.maxDistance = distance * 3;
     // Panning and zooming to the pointer move the target; keep it near the body so the character cannot be lost.
     this.controls.cursor.copy(center);
-    this.controls.maxTargetRadius = size.y * 0.6;
+    this.controls.maxTargetRadius = Math.max(size.y, size.z) * 0.6;
+    this.controls.enableDamping = false;
     this.controls.update();
+    this.controls.enableDamping = true;
     this.home = { position: this.camera.position.clone(), target: center.clone() };
   }
 
@@ -142,7 +202,12 @@ export class Viewer {
     this.timer.update();
     const dt = this.timer.getDelta();
     this.controls.update();
+    this.mount?.update(dt);
     this.character?.update(dt);
+    if (this.mount && this.character) {
+      this.mount.seatPose(seatPosition, seatQuaternion);
+      this.character.follow(seatPosition, seatQuaternion);
+    }
     light.direction.value.copy(LIGHT_IN_VIEW).applyQuaternion(this.camera.quaternion);
     this.renderer.render(this.scene, this.camera);
   };

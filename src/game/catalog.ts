@@ -14,8 +14,10 @@ export const TYPE = {
   ClothesArms: 11,
   ClothesLegs: 12,
   ClothesFeet: 13,
+  Deployable: 14,
   Crown: 16,
   ClothesCape: 18,
+  DeployableAppearanceOverride: 23,
   FaceAccessory: 24,
   FacialHair: 25,
 } as const;

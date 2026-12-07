@@ -1,4 +1,4 @@
-import { pathOfAddress } from "@/lib/repo";
+import { mountOf, pathOfAddress } from "@/lib/repo";
 import { TYPE, type Catalog, type Collectible } from "./catalog";
 import { addressOf } from "./dress";
 
@@ -8,6 +8,13 @@ export interface SlotDef {
   type: number;
   /** Whether the slot can be left empty: body slots then show the bare body, others nothing. */
   removable: boolean;
+  /** Further types the slot holds one of, listed before its own: the Mount slot's deployables, under their appearances. */
+  alsoTypes?: number[];
+}
+
+/** Every collectible type a slot holds, its own last. */
+export function typesOf(slot: SlotDef): number[] {
+  return [...(slot.alsoTypes ?? []), slot.type];
 }
 
 export const SLOTS: SlotDef[] = [
@@ -26,7 +33,19 @@ export const SLOTS: SlotDef[] = [
   { key: "skin", label: "Skin", type: TYPE.BodyColor, removable: false },
   { key: "face", label: "Face", type: TYPE.FaceAccessory, removable: true },
   { key: "crown", label: "Crown", type: TYPE.Crown, removable: true },
+  { key: "mount", label: "Mount", type: TYPE.DeployableAppearanceOverride, removable: true, alsoTypes: [TYPE.Deployable] },
 ];
+
+const MOUNT_TYPES = new Set<number>([TYPE.Deployable, TYPE.DeployableAppearanceOverride]);
+
+export function isMountType(type: number): boolean {
+  return MOUNT_TYPES.has(type);
+}
+
+/** The slot a collectible type goes in. */
+export function slotOfType(type: number): SlotDef | undefined {
+  return SLOTS.find((s) => typesOf(s).includes(type));
+}
 
 const MODEL_TYPES = new Set<number>([
   TYPE.ClothesHead,
@@ -45,14 +64,17 @@ const MODEL_TYPES = new Set<number>([
 
 /** Whether this page can show the collectible: a part needs its customization asset in the indexed repository. */
 export function wearable(c: Collectible): boolean {
+  if (MOUNT_TYPES.has(c.type)) return mountOf(c.id) !== null;
   if (!MODEL_TYPES.has(c.type)) return true;
   return c.model !== "" && pathOfAddress(addressOf(c)) !== null;
 }
 
-export function itemsOfType(catalog: Catalog, type: number): Collectible[] {
+/** A slot's collectibles: its further types' first (the plain mounts), then by rarity and name. */
+export function itemsOfSlot(catalog: Catalog, slot: SlotDef): Collectible[] {
+  const types = typesOf(slot);
   const items: Collectible[] = [];
-  for (const c of catalog.collectibles.values()) if (c.type === type && wearable(c)) items.push(c);
-  return items.sort((a, b) => b.rarity - a.rarity || a.name.localeCompare(b.name));
+  for (const c of catalog.collectibles.values()) if (types.includes(c.type) && wearable(c)) items.push(c);
+  return items.sort((a, b) => types.indexOf(a.type) - types.indexOf(b.type) || b.rarity - a.rarity || a.name.localeCompare(b.name));
 }
 
 export type StoreStatus = "inStore" | "gone" | null;

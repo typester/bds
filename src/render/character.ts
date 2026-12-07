@@ -1,9 +1,8 @@
 import * as THREE from "three";
-import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
-import { cachedFetch } from "@/lib/assetCache";
-import { fetchText, MOTION_PATHS, pathOfAddress, pathOfGuid, rawUrl, RIG_PATH } from "@/lib/repo";
+import { fetchText, MOTION_PATHS, MOUNTED_PATHS, pathOfAddress, pathOfGuid, RIG_PATH } from "@/lib/repo";
 import { asList, asMap, asRef, parseUnityYaml, type Ref } from "@/lib/unityYaml";
+import { loadFbx } from "./fbx";
 import { createMaterial, loadMaterialDef, type MaterialDef } from "./materials";
 
 export type Slot =
@@ -39,38 +38,24 @@ const BODY_SLOTS: Slot[] = ["head", "torso", "arms", "legs", "feet"];
 const CROWN_WIDTH = 32;
 const CROWN_HEIGHT = 238;
 
-export type Motion = "idle" | "walk" | "run" | "fastRun";
+export type Motion = "idle" | "walk" | "run" | "fastRun" | "mountedIdle" | "mountedRun";
 
-// Each motion's clip, by its name in the game's FBX; PlayerChar_Run_Fast also holds an "A POSE".
-const MOTION_CLIPS: Record<Motion, string> = { idle: "IDLE", walk: "WALK", run: "RUN_DEFAULT", fastRun: "RUN_FAST" };
-const CROSSFADE_SECONDS = 0.25;
+// Each motion's clip, by its name in the game's FBX; PlayerChar_Run_Fast and PlayerChar_Mounted_Run also hold an
+// "A POSE".
+const MOTION_CLIPS: Record<Motion, string> = {
+  idle: "IDLE",
+  walk: "WALK",
+  run: "RUN_DEFAULT",
+  fastRun: "RUN_FAST",
+  mountedIdle: "MOUNTED IDLE",
+  mountedRun: "MOUNTED RUN",
+};
+const MOTION_FILES: Record<Motion, string> = { ...MOTION_PATHS, mountedIdle: MOUNTED_PATHS.idle, mountedRun: MOUNTED_PATHS.run };
+export const CROSSFADE_SECONDS = 0.25;
 
 /** The clip of that name, else the first one that is not a reference pose. */
 export function pickClip(clips: THREE.AnimationClip[], name: string): THREE.AnimationClip | null {
   return clips.find((c) => c.name === name) ?? clips.find((c) => !/pose/i.test(c.name)) ?? null;
-}
-
-// The FBX files name their authoring textures, which are not where the loader would look; the page textures every
-// part from its Unity material instead, so those requests are answered with a blank pixel.
-const BLANK_PIXEL =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
-const fbxManager = new THREE.LoadingManager();
-fbxManager.setURLModifier((url) => (/\.fbx$/i.test(url) || /^(data|blob):/.test(url) ? url : BLANK_PIXEL));
-const fbxLoader = new FBXLoader(fbxManager);
-const fbxCache = new Map<string, Promise<THREE.Group>>();
-
-function loadFbx(path: string): Promise<THREE.Group> {
-  let p = fbxCache.get(path);
-  if (!p) {
-    const url = rawUrl(path);
-    p = cachedFetch(url).then(async (r) => {
-      if (!r.ok) throw new Error(`${r.status} for ${path}`);
-      return fbxLoader.parse(await r.arrayBuffer(), url.slice(0, url.lastIndexOf("/") + 1));
-    });
-    p.catch(() => fbxCache.delete(path));
-    fbxCache.set(path, p);
-  }
-  return p;
 }
 
 function meshesOf(root: THREE.Object3D): THREE.Mesh[] {
@@ -176,7 +161,7 @@ export class Character {
   }
 
   static async load(): Promise<Character> {
-    const [rig, idleFbx] = await Promise.all([loadFbx(RIG_PATH), loadFbx(MOTION_PATHS.idle)]);
+    const [rig, idleFbx] = await Promise.all([loadFbx(RIG_PATH), loadFbx(MOTION_FILES.idle)]);
     const root = cloneSkinned(rig) as THREE.Group;
     return new Character(root, pickClip(idleFbx.animations, MOTION_CLIPS.idle));
   }
@@ -185,21 +170,50 @@ export class Character {
     this.mixer.update(dt);
   }
 
-  /** Blends into a motion, fetching its clip the first time; of calls made while a clip is on its way, the last wins. */
-  async setMotion(motion: Motion) {
+  /**
+   * Blends into a motion, fetching its clip the first time; of calls made while a clip is on its way, the last wins.
+   * With `lead` (the mount's clip), the motion keeps the lead's cycle, as the game plays a rider at its mount's
+   * normalized time.
+   */
+  async setMotion(motion: Motion, lead?: THREE.AnimationAction) {
     const ticket = ++this.motionTicket;
     let action = this.actions.get(motion);
     if (!action) {
-      const fbx = await loadFbx(MOTION_PATHS[motion]);
+      const fbx = await loadFbx(MOTION_FILES[motion]);
       const clip = pickClip(fbx.animations, MOTION_CLIPS[motion]);
-      if (!clip) throw new Error(`No ${MOTION_CLIPS[motion]} clip in ${MOTION_PATHS[motion]}`);
+      if (!clip) throw new Error(`No ${MOTION_CLIPS[motion]} clip in ${MOTION_FILES[motion]}`);
       action = this.mixer.clipAction(clip);
       this.actions.set(motion, action);
     }
-    if (ticket !== this.motionTicket || action === this.playing) return;
-    action.reset().play();
-    this.playing?.crossFadeTo(action, CROSSFADE_SECONDS, false);
-    this.playing = action;
+    if (ticket !== this.motionTicket) return;
+    const duration = action.getClip().duration;
+    const leadDuration = lead?.getClip().duration ?? duration;
+    action.timeScale = duration / leadDuration;
+    if (action !== this.playing) {
+      action.reset().play();
+      this.playing?.crossFadeTo(action, CROSSFADE_SECONDS, false);
+      this.playing = action;
+    }
+    if (lead) action.time = (lead.time / leadDuration) * duration;
+  }
+
+  /** Ends a blend at once, so the pose is the playing motion's: for framing right after getting on or off a mount. */
+  finishBlend() {
+    for (const action of this.actions.values()) if (action !== this.playing) action.stop();
+    this.playing?.stopFading().setEffectiveWeight(1);
+    this.mixer.update(0);
+  }
+
+  /** Seats the character where the mount's saddle is, turned as the saddle bone is. */
+  follow(position: THREE.Vector3, quaternion: THREE.Quaternion) {
+    this.root.position.copy(position);
+    this.root.quaternion.copy(quaternion);
+  }
+
+  /** Back on its feet at the stage's centre. */
+  stand() {
+    this.root.position.set(0, 0, 0);
+    this.root.quaternion.identity();
   }
 
   async setSkin(bodyColorAddress: string, variant: number, color: THREE.Color | null) {

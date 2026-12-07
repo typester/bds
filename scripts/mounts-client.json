@@ -1,0 +1,542 @@
+{
+ "DeerMountEverwoods1.prefab": {
+  "materials": {
+   "Mount_DeerEverwood3": [
+    "Deer_Everwood2"
+   ],
+   "Saddle": [
+    "Saddle_Everwood"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "DeerMountEverwoods2.prefab": {
+  "materials": {
+   "Mount_DeerEverwood3": [
+    "Deer_Everwood3"
+   ],
+   "Saddle": [
+    "Saddle_Everwood1"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "DeerMountT1.prefab": {
+  "materials": {
+   "Mount_Deer": [
+    "LongNeckDeerMale_T1"
+   ],
+   "Saddle": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "DeerMountT2.prefab": {
+  "materials": {
+   "Mount_Deer": [
+    "LongNeckDeerMale_T2"
+   ],
+   "Saddle": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "GoatMount2.prefab": {
+  "materials": {
+   "Mount_Goat": [
+    "Goat"
+   ],
+   "Saddle": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": [
+   {
+    "blendWeight": 1.0,
+    "damping": 0.5,
+    "elasticity": 0.3,
+    "endLength": 0.0,
+    "endOffset": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "force": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "friction": 1.0,
+    "gravity": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inert": 0.7,
+    "radius": 0.1,
+    "roots": [
+     "DEF-EarBase.L",
+     "DEF-EarBase.R"
+    ],
+    "stiffness": 0.6,
+    "updateRate": 30.0
+   }
+  ]
+ },
+ "GoatMount3.prefab": {
+  "materials": {
+   "Mount_Goat": [
+    "Goat_3"
+   ],
+   "Saddle": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": [
+   {
+    "blendWeight": 1.0,
+    "damping": 0.5,
+    "elasticity": 0.3,
+    "endLength": 0.0,
+    "endOffset": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "force": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "friction": 1.0,
+    "gravity": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inert": 0.7,
+    "radius": 0.1,
+    "roots": [
+     "DEF-EarBase.L",
+     "DEF-EarBase.R"
+    ],
+    "stiffness": 0.6,
+    "updateRate": 30.0
+   }
+  ]
+ },
+ "GoatMount4.prefab": {
+  "materials": {
+   "Mount_Goat": [
+    "Goat_4"
+   ],
+   "Saddle": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": [
+   {
+    "blendWeight": 1.0,
+    "damping": 0.5,
+    "elasticity": 0.3,
+    "endLength": 0.0,
+    "endOffset": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "force": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "friction": 1.0,
+    "gravity": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inert": 0.7,
+    "radius": 0.1,
+    "roots": [
+     "DEF-EarBase.L",
+     "DEF-EarBase.R"
+    ],
+    "stiffness": 0.6,
+    "updateRate": 30.0
+   }
+  ]
+ },
+ "GoatMount5.prefab": {
+  "materials": {
+   "Mount_Goat": [
+    "Goat_5"
+   ],
+   "Saddle": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": [
+   {
+    "blendWeight": 1.0,
+    "damping": 0.5,
+    "elasticity": 0.3,
+    "endLength": 0.0,
+    "endOffset": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "force": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "friction": 1.0,
+    "gravity": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inert": 0.7,
+    "radius": 0.1,
+    "roots": [
+     "DEF-EarBase.L",
+     "DEF-EarBase.R"
+    ],
+    "stiffness": 0.6,
+    "updateRate": 30.0
+   }
+  ]
+ },
+ "GoatMountAutomata.prefab": {
+  "materials": {
+   "Mount_Goat_Automata": [
+    "Mount_Goat_Automata"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "GoatMountAutomataRusty.prefab": {
+  "materials": {
+   "Mount_Goat_Automata": [
+    "Pet_Spider_AutomataRusty"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "GoatMountHomespun.prefab": {
+  "materials": {
+   "Mount_Goat_Homespun": [
+    "goatHomespun",
+    "Mount_Goat_HomespunSaddle",
+    "Crown_Wildflower"
+   ],
+   "Mount_Goat_Homespun_Saddle": [
+    "Mount_Goat_HomespunSaddle",
+    "Crown_Wildflower"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": [
+   {
+    "blendWeight": 1.0,
+    "damping": 0.5,
+    "elasticity": 0.3,
+    "endLength": 0.0,
+    "endOffset": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "force": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "friction": 1.0,
+    "gravity": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inert": 0.7,
+    "radius": 0.1,
+    "roots": [
+     "DEF-EarBase.L",
+     "DEF-EarBase.R"
+    ],
+    "stiffness": 0.6,
+    "updateRate": 30.0
+   }
+  ]
+ },
+ "GoatMountT1.prefab": {
+  "materials": {
+   "Mount_Goat": [
+    "Mount_Goat_T1"
+   ],
+   "Saddle": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": [
+   {
+    "blendWeight": 1.0,
+    "damping": 0.5,
+    "elasticity": 0.3,
+    "endLength": 0.0,
+    "endOffset": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "force": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "friction": 1.0,
+    "gravity": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inert": 0.7,
+    "radius": 0.1,
+    "roots": [
+     "DEF-EarBase.L",
+     "DEF-EarBase.R"
+    ],
+    "stiffness": 0.6,
+    "updateRate": 30.0
+   }
+  ]
+ },
+ "GoatMountT2.prefab": {
+  "materials": {
+   "Mount_Goat": [
+    "Mount_Goat_T2"
+   ],
+   "Saddle": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": [
+   {
+    "blendWeight": 1.0,
+    "damping": 0.5,
+    "elasticity": 0.3,
+    "endLength": 0.0,
+    "endOffset": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "force": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "friction": 1.0,
+    "gravity": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inert": 0.7,
+    "radius": 0.1,
+    "roots": [
+     "DEF-EarBase.L",
+     "DEF-EarBase.R"
+    ],
+    "stiffness": 0.6,
+    "updateRate": 30.0
+   }
+  ]
+ },
+ "GoatMountT3.prefab": {
+  "materials": {
+   "Mount_Goat": [
+    "Mount_Goat_T3"
+   ],
+   "Saddle": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": [
+   {
+    "blendWeight": 1.0,
+    "damping": 0.5,
+    "elasticity": 0.3,
+    "endLength": 0.0,
+    "endOffset": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "force": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "friction": 1.0,
+    "gravity": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inert": 0.7,
+    "radius": 0.1,
+    "roots": [
+     "DEF-EarBase.L",
+     "DEF-EarBase.R"
+    ],
+    "stiffness": 0.6,
+    "updateRate": 30.0
+   }
+  ]
+ },
+ "GoatMountT4.prefab": {
+  "materials": {
+   "Mount_Goat": [
+    "Mount_Goat_T4"
+   ],
+   "Saddle": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": [
+   {
+    "blendWeight": 1.0,
+    "damping": 0.5,
+    "elasticity": 0.3,
+    "endLength": 0.0,
+    "endOffset": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "force": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "friction": 1.0,
+    "gravity": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inert": 0.7,
+    "radius": 0.1,
+    "roots": [
+     "DEF-EarBase.L",
+     "DEF-EarBase.R"
+    ],
+    "stiffness": 0.6,
+    "updateRate": 30.0
+   }
+  ]
+ },
+ "HorseMountKnight.prefab": {
+  "materials": {
+   "Mount_Horse": [
+    "Mount_HorseKnight"
+   ],
+   "Saddle_Horse_Knight": [
+    "Saddle_Knight"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "HorseMountMustang.prefab": {
+  "materials": {
+   "Mount_HorseWrangler1": [
+    "Mount_Horse_Mustang"
+   ],
+   "Saddle_Horse_Wrangler": [
+    "Saddle_Wrangler2"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "HorseMountStallion.prefab": {
+  "materials": {
+   "Mount_HorseWrangler2": [
+    "Mount_Horse_Stallion"
+   ],
+   "Saddle_Horse_Wrangler": [
+    "Saddle_Wrangler1"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "HorseMountT1.prefab": {
+  "materials": {
+   "Mount_Horse": [
+    "Mount_Horse_T1"
+   ],
+   "Saddle_Horse": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "HorseMountT2.prefab": {
+  "materials": {
+   "Mount_Horse": [
+    "Mount_Horse_T2"
+   ],
+   "Saddle_Horse": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "HorseMountT3.prefab": {
+  "materials": {
+   "Mount_Horse": [
+    "Mount_Horse_T3"
+   ],
+   "Saddle_Horse": [
+    "Saddle"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "HorseMountUnicorn.prefab": {
+  "materials": {
+   "Mount_Horse_Unicorn": [
+    "Mount_HorseUnicorn"
+   ],
+   "Saddle_Horse_Unicorn": [
+    "Saddle_Unicorn"
+   ]
+  },
+  "seat": "DEF-Saddle",
+  "springBones": []
+ }
+}

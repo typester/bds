@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import type { Catalog } from "@/game/catalog";
-import { SLOTS } from "@/game/slots";
+import { SLOTS, typesOf } from "@/game/slots";
 
 export function WearingPanel({
   catalog,
@@ -20,7 +20,9 @@ export function WearingPanel({
       <h2 className="mb-2 hidden px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase md:block">Wearing</h2>
       <ul className="space-y-0.5">
         {SLOTS.map((slot) => {
-          const id = wearing.get(slot.type);
+          const id = typesOf(slot)
+            .map((t) => wearing.get(t))
+            .find((x) => x !== undefined);
           const item = id !== undefined ? catalog.collectibles.get(id) : undefined;
           return (
             <li key={slot.key} className="group flex items-center">

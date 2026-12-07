@@ -3,6 +3,9 @@
 // keeps working.
 
 export const MAX_PER_TYPE = 36 * 36 - 1;
+// The types that share a slot with another (the Mount slot's deployables and their appearances) have half the range
+// each (src/game/share.ts).
+export const SHARED_TYPES = new Set([14, 23]);
 
 export function mergeNumbers(
   previous: Record<string, number[]> | undefined,
@@ -15,7 +18,8 @@ export function mergeNumbers(
     const known = new Set(kept);
     const added = [...(current.get(Number(type)) ?? [])].filter((id) => !known.has(id)).sort((a, b) => a - b);
     const list = [...kept, ...added];
-    if (list.length > MAX_PER_TYPE) {
+    const max = SHARED_TYPES.has(Number(type)) ? Math.floor(MAX_PER_TYPE / 2) : MAX_PER_TYPE;
+    if (list.length > max) {
       throw new Error(`type ${type} has ${list.length} collectibles, more than a two-character link number can hold`);
     }
     out[type] = list;

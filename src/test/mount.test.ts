@@ -1,11 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { clipFileId } from "@/lib/unityId";
 import { parseUnityDocuments } from "@/lib/unityYaml";
-import { unitScaleOf } from "@/render/fbx";
-import { resolveMounts, type ClientPrefab } from "../../scripts/mounts";
+import { clipInFrames, frameRateOf, unitScaleOf } from "@/render/fbx";
+import { clipFrames, resolveMounts, type ClientPrefab } from "../../scripts/mounts";
 
 describe("clipFileId", () => {
   it("gives the IDs the game's player controller references its clips by", () => {
@@ -31,6 +32,88 @@ describe("unitScaleOf", () => {
     parts.push(0x44, ...value);
     expect(unitScaleOf(new Uint8Array(parts).buffer)).toBe(100);
     expect(unitScaleOf(new TextEncoder().encode("no settings").buffer as ArrayBuffer)).toBe(1);
+  });
+});
+
+describe("frameRateOf", () => {
+  const settings = (mode: number, custom: number) => {
+    const parts: number[] = [];
+    const str = (s: string) => parts.push(0x53, s.length, 0, 0, 0, ...new TextEncoder().encode(s));
+    str("TimeMode");
+    str("enum");
+    str("");
+    str("");
+    parts.push(0x49, ...new Uint8Array(new Int32Array([mode]).buffer));
+    str("CustomFrameRate");
+    str("double");
+    str("Number");
+    str("");
+    parts.push(0x44, ...new Uint8Array(new Float64Array([custom]).buffer));
+    return new Uint8Array(parts).buffer;
+  };
+
+  it("reads the frames a second from TimeMode, and from CustomFrameRate when the mode is custom", () => {
+    expect(frameRateOf(settings(6, 30))).toBe(30);
+    expect(frameRateOf(settings(11, 24))).toBe(24);
+    expect(frameRateOf(settings(14, 12))).toBe(12);
+    expect(frameRateOf(new TextEncoder().encode("no settings").buffer as ArrayBuffer)).toBeNull();
+  });
+});
+
+describe("clipFrames", () => {
+  const meta = [
+    "ModelImporter:",
+    "  animations:",
+    "    clipAnimations:",
+    "    - serializedVersion: 16",
+    "      name: HORSE RUN",
+    "      takeName: HORSE RUN",
+    "      internalID: 111",
+    "      firstFrame: 0",
+    "      lastFrame: 14",
+    "      curves: []",
+    "    - serializedVersion: 16",
+    "      name: HORSE MOUNT IDLE",
+    "      takeName: HORSE MOUNT IDLE",
+    "      internalID: -222",
+    "      firstFrame: 2",
+    "      lastFrame: 40",
+    "      bodyMask: ",
+    "        - 1",
+    "    isReadable: 0",
+  ].join("\n");
+
+  it("reads the first and last frames of the clip with that internal ID, the second clip of a file too", () => {
+    expect(clipFrames(meta, "111")).toEqual([0, 14]);
+    expect(clipFrames(meta, "-222")).toEqual([2, 40]);
+    expect(clipFrames(meta, "333")).toBeUndefined();
+  });
+});
+
+describe("clipInFrames", () => {
+  // A take as TerrorBird_Run's: a key a frame to 24, then one more at 40, at 30 frames a second.
+  const take = () => {
+    const frames = [...Array.from({ length: 25 }, (_, i) => i), 40];
+    const times = frames.map((f) => f / 30);
+    const position = new THREE.VectorKeyframeTrack("Hips.position", times, frames.flatMap((f) => (f === 40 ? [9, 9, 9] : [f, 0, 0])));
+    const still = new THREE.QuaternionKeyframeTrack("Root.quaternion", [0, 40 / 30], [0, 0, 0, 1, 0, 0, 0, 1]);
+    return new THREE.AnimationClip("RUN", -1, [position, still]);
+  };
+
+  it("cuts a take to its clip's frames, a key a frame", () => {
+    const clip = clipInFrames(take(), [0, 24], 30);
+    expect(clip.duration).toBeCloseTo(0.8, 5);
+    const [position, still] = clip.tracks;
+    expect(position.times.length).toBe(25);
+    expect(Array.from(position.values.slice(-3))).toEqual([24, 0, 0]);
+    expect(Array.from(still.values.slice(-4))).toEqual([0, 0, 0, 1]);
+  });
+
+  it("leaves a take whole when the clip's frames reach its end or past it", () => {
+    const whole = take();
+    expect(clipInFrames(whole, [0, 40], 30)).toBe(whole);
+    expect(clipInFrames(whole, [0, 60], 30)).toBe(whole);
+    expect(clipInFrames(whole, undefined, 30)).toBe(whole);
   });
 });
 

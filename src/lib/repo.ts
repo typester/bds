@@ -22,6 +22,8 @@ export interface MountSpring {
 export interface ClipRef {
   file: string;
   id: string;
+  /** The take's frames Unity's import makes the clip of, first and last (a mount's clips carry them). */
+  frames?: [number, number];
 }
 
 /** An animal a character can ride, as scripts/mounts.ts reads it from the game's prefabs. */

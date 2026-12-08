@@ -13,8 +13,9 @@ const fbxLoader = new FBXLoader(fbxManager);
 const fbxCache = new Map<string, Promise<THREE.Group>>();
 
 /**
- * A model of the game's repository, parsed once; userData.unitScale is its UnitScaleFactor (centimetres per unit), and
- * userData.axisTurn the turn that brings its axes to Unity's (see axisTurnOf).
+ * A model of the game's repository, parsed once; userData.unitScale is its UnitScaleFactor (centimetres per unit),
+ * userData.axisTurn the turn that brings its axes to Unity's (see axisTurnOf), and userData.frameRate its frames a
+ * second (see frameRateOf).
  */
 export function loadFbx(path: string): Promise<THREE.Group> {
   let p = fbxCache.get(path);
@@ -26,6 +27,7 @@ export function loadFbx(path: string): Promise<THREE.Group> {
       const group = fbxLoader.parse(buffer, url.slice(0, url.lastIndexOf("/") + 1));
       group.userData.unitScale = unitScaleOf(buffer);
       group.userData.axisTurn = axisTurnOf(buffer);
+      group.userData.frameRate = frameRateOf(buffer);
       return group;
     });
     p.catch(() => fbxCache.delete(path));
@@ -61,6 +63,63 @@ function globalSetting(buffer: ArrayBuffer, property: string): number | null {
 /** The UnitScaleFactor, which Unity applies on import (useFileScale) and FBXLoader does not. */
 export function unitScaleOf(buffer: ArrayBuffer): number {
   return globalSetting(buffer, "UnitScaleFactor") ?? 1;
+}
+
+// FbxTime's EMode: frames a second for each TimeMode; 14 is the file's CustomFrameRate.
+const FRAME_RATES: Record<number, number> = {
+  1: 120,
+  2: 100,
+  3: 60,
+  4: 50,
+  5: 48,
+  6: 30,
+  7: 30,
+  8: 29.97,
+  9: 29.97,
+  10: 25,
+  11: 24,
+  12: 1000,
+  13: 23.976,
+  15: 96,
+  16: 72,
+  17: 59.94,
+  18: 119.88,
+};
+
+/** The frames a second a file's takes are counted in, by which Unity's import names a clip's frames; null if unknown. */
+export function frameRateOf(buffer: ArrayBuffer): number | null {
+  const mode = globalSetting(buffer, "TimeMode");
+  if (mode === 14) return globalSetting(buffer, "CustomFrameRate");
+  return mode === null ? null : (FRAME_RATES[mode] ?? null);
+}
+
+/**
+ * A take as Unity's import makes a clip of it: from its first frame to its last, a key a frame (resampleCurves). A take
+ * whose keys end within those frames is left whole, as the game's build stops such a clip at the take's end (KNEEL
+ * STEER's frames reach 60, its keys and the built clip 45).
+ */
+export function clipInFrames(clip: THREE.AnimationClip, frames: [number, number] | undefined, fps: number | null): THREE.AnimationClip {
+  if (!frames || !fps) return clip;
+  const start = frames[0] / fps;
+  const end = Math.min(frames[1] / fps, clip.duration);
+  const halfFrame = 0.5 / fps;
+  if (start < halfFrame && end > clip.duration - halfFrame) return clip;
+  const count = Math.max(1, Math.round((end - start) * fps));
+  const tracks = clip.tracks.map((track) => {
+    // The track's own interpolant (slerp for rotations), which setInterpolation puts on it; the typings omit it.
+    const interpolant = (track as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant();
+    const size = track.getValueSize();
+    const copy = track.clone();
+    copy.times = new Float32Array(count + 1);
+    copy.values = new Float32Array((count + 1) * size);
+    for (let i = 0; i <= count; i++) {
+      const t = Math.min(start + i / fps, end);
+      copy.times[i] = t - start;
+      copy.values.set(interpolant.evaluate(t), i * size);
+    }
+    return copy;
+  });
+  return new THREE.AnimationClip(clip.name, end - start, tracks);
 }
 
 /**

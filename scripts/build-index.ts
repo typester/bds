@@ -262,8 +262,8 @@ function main() {
     scale: m.scale,
     materials: m.materials,
     seat: m.seat,
-    idle: { file: pack(m.idle.file), id: m.idle.id },
-    run: { file: pack(m.run.file), id: m.run.id },
+    idle: { ...m.idle, file: pack(m.idle.file) },
+    run: { ...m.run, file: pack(m.run.file) },
     springBones: m.springBones,
   }));
   const packPrefab = (p: DeployablePrefab): DeployablePrefab => ({

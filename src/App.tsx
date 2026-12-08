@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Link2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { loadCatalog, loadPlayer, type Catalog, type Collectible, type Player } from "@/game/catalog";
+import { loadCatalog, loadPlayer, TYPE, type Catalog, type Collectible, type Player } from "@/game/catalog";
 import { dress } from "@/game/dress";
+import { empireOf, loadEmpires, type Emblem, type Empire, type EmpireData } from "@/game/empires";
 import { decodeOutfit, encodeOutfit } from "@/game/share";
-import { deployableKind, lookOf, RIDE_SLOTS, slotOf, SLOTS, type RideKind, type Wearing } from "@/game/slots";
+import { deployableKind, EMPIRE_KEY, lookOf, RIDE_SLOTS, slotOf, SLOTS, type RideKind, type Wearing } from "@/game/slots";
 import { deployableOf, mountOf } from "@/lib/repo";
 import type { Character } from "@/render/character";
+import { emblemPaint } from "@/render/emblem";
 import type { StageMotion, Viewer } from "@/render/viewer";
+import { EmpirePanel } from "@/ui/EmpirePanel";
 import { ItemList } from "@/ui/ItemList";
 import { MotionPicker } from "@/ui/MotionPicker";
 import { SlotPicker } from "@/ui/SlotPicker";
@@ -41,6 +44,10 @@ export function App() {
   const [lookup, setLookup] = useState<Lookup>("idle");
   const [name, setName] = useState("");
   const [wearing, setWearing] = useState<Wearing | null>(null);
+  const [empires, setEmpires] = useState<EmpireData | null>(null);
+  const [empiresFailed, setEmpiresFailed] = useState(false);
+  const [emblem, setEmblem] = useState<Emblem | null>(null);
+  const [basedOn, setBasedOn] = useState<Empire | null>(null);
   const [slotKey, setSlotKey] = useState("torso");
   const [tab, setTab] = useState<"items" | "wearing">("items");
   const [busy, setBusy] = useState(true);
@@ -68,18 +75,38 @@ export function App() {
     setName(found.name);
     setLookup("idle");
     setWearing(lookOf(cat, found.look, false));
+    setEmblem(found.empire?.emblem ?? null);
+    setBasedOn(null);
   }
 
   useEffect(() => {
     loadCatalog().then(
       (cat) => {
         setCatalog(cat);
-        const ids = decodeOutfit(location.hash.slice(1));
-        setWearing(ids ? lookOf(cat, ids) : starterLook(cat));
+        const outfit = decodeOutfit(location.hash.slice(1));
+        setWearing(outfit ? lookOf(cat, outfit.ids) : starterLook(cat));
+        setEmblem(outfit?.emblem ?? null);
       },
       (e) => setError(`The game's data could not be reached: ${message(e)}`),
     );
+    loadEmpires().then(setEmpires, () => setEmpiresFailed(true));
   }, []);
+
+  useEffect(() => {
+    if (!stage) return;
+    if (!emblem || !empires) {
+      stage.character.setEmblem(null);
+      return;
+    }
+    let current = true;
+    emblemPaint(empires, emblem).then(
+      (paint) => current && stage.character.setEmblem(paint),
+      (e) => current && setError(`The empire's emblem could not be loaded: ${message(e)}`),
+    );
+    return () => {
+      current = false;
+    };
+  }, [stage, emblem, empires]);
 
   useEffect(() => {
     if (!stage || !catalog || !wearing) return;
@@ -153,8 +180,8 @@ export function App() {
   }, [rideKind, motion]);
 
   useEffect(() => {
-    if (wearing) history.replaceState(null, "", `#${encodeOutfit(wearing)}`);
-  }, [wearing]);
+    if (wearing) history.replaceState(null, "", `#${encodeOutfit(wearing, emblem)}`);
+  }, [wearing, emblem]);
 
   const slot = SLOTS.find((s) => s.key === slotKey) ?? SLOTS[0];
 
@@ -180,7 +207,31 @@ export function App() {
   function reset() {
     if (!catalog) return;
     setWearing(player ? lookOf(catalog, player.look, false) : starterLook(catalog));
+    setEmblem(player?.empire?.emblem ?? null);
+    setBasedOn(null);
   }
+
+  /** An emblem shows on a cape only: choosing one with no cape on puts on the Empire Cape, the game's plain one. */
+  function wearCapeIfNone() {
+    if (!catalog || wearing?.has("cape")) return;
+    const cape = [...catalog.collectibles.values()].find((c) => c.type === TYPE.ClothesCape && c.model === "Cape_Basic A");
+    if (cape) wear(cape);
+  }
+
+  function chooseEmpire(empire: Empire | null) {
+    setEmblem(empire?.emblem ?? null);
+    setBasedOn(empire);
+    if (empire) wearCapeIfNone();
+  }
+
+  function editEmblem(next: Emblem) {
+    const from = empires ? empireOf(empires, emblem) : null;
+    if (from) setBasedOn(from);
+    setEmblem(next);
+    wearCapeIfNone();
+  }
+
+  const emblemName = emblem ? ((empires && empireOf(empires, emblem)?.name) ?? "Custom") : null;
 
   function play(next: StageMotion) {
     if (!stage) return;
@@ -291,15 +342,27 @@ export function App() {
         <aside
           className={`${tab === "items" ? "flex" : "hidden"} min-h-0 flex-1 flex-col bg-panel md:order-1 md:flex md:border-r md:border-border`}
         >
-          <SlotPicker selected={slot.key} onSelect={setSlotKey} />
-          {catalog && (
-            <ItemList
-              catalog={catalog}
-              slot={slot}
-              wornId={wearing?.get(slot.key)}
-              owned={player?.owned ?? null}
-              onWear={wear}
+          <SlotPicker selected={slotKey === EMPIRE_KEY ? EMPIRE_KEY : slot.key} onSelect={setSlotKey} />
+          {slotKey === EMPIRE_KEY ? (
+            <EmpirePanel
+              data={empires}
+              failed={empiresFailed}
+              emblem={emblem}
+              memberId={player?.empire?.id ?? null}
+              basedOn={basedOn}
+              onChoose={chooseEmpire}
+              onEdit={editEmblem}
             />
+          ) : (
+            catalog && (
+              <ItemList
+                catalog={catalog}
+                slot={slot}
+                wornId={wearing?.get(slot.key)}
+                owned={player?.owned ?? null}
+                onWear={wear}
+              />
+            )
           )}
         </aside>
 
@@ -310,7 +373,9 @@ export function App() {
             <WearingPanel
               catalog={catalog}
               wearing={wearing}
-              selected={slot.key}
+              empire={emblemName}
+              onRemoveEmblem={() => chooseEmpire(null)}
+              selected={slotKey === EMPIRE_KEY ? EMPIRE_KEY : slot.key}
               onSelect={(key) => {
                 setSlotKey(key);
                 setTab("items");

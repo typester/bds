@@ -132,9 +132,8 @@ async function readMaterialDef(guid: string): Promise<MaterialDef | null> {
     mainTex: kind === "flag" ? null : mainTex,
     emissionMask,
     specMask,
-    // The flag shader (basic capes) paints the empire's colours, lit on its own; its base colour stands in for them,
-    // scaled so that the cel formula's lit side comes out at that colour.
-    color: kind === "flag" ? srgb(colors.get("_BaseColor"), [0.62, 0.62, 0.62]).multiplyScalar(1 / 2.25) : srgb(colors.get("_Color") ?? colors.get("_BaseColor"), [1, 1, 1]),
+    // The flag shader (every cape's) paints its base colour, the empire's emblem over it when there is one.
+    color: kind === "flag" ? srgb(colors.get("_BaseColor"), [0.62, 0.62, 0.62]) : srgb(colors.get("_Color") ?? colors.get("_BaseColor"), [1, 1, 1]),
     emission: srgb(colors.get("Color_82c8396190e14e88be8b2ddb4f9e3b5e"), [0, 0, 0]),
     texStrength: kind === "flag" ? 0 : num(floats.get("Vector1_cefd70aea3cd48f9a1b56314ca3d60f1"), 1),
     splitChannel: flag("Boolean_aae7b2797960401da2121cff98819fe9", false),
@@ -151,6 +150,15 @@ async function readMaterialDef(guid: string): Promise<MaterialDef | null> {
     specStrength: num(floats.get("Vector1_e3e64654573940b893219063aaecb303"), 1),
     smoothness: num(floats.get("Vector1_9136f4e1beb54dad8c243c8d0c213c5a"), 0),
     doubleSided: shader === SHADER_CEL_DOUBLE || num(floats.get("_Cull"), 2) === 0,
+    ...(kind === "flag"
+      ? {
+          emblem: {
+            scale: num(floats.get("_Scale"), 1),
+            outlineStart: num(floats.get("_OutlineStart"), 0.2),
+            outlineEnd: num(floats.get("_OutlineEnd"), 0.5),
+          },
+        }
+      : {}),
   };
   const transparent = kind === "lit" && num(floats.get("_Surface"), 0) === 1;
   const opacity = transparent ? num(asMap(colors.get("_BaseColor")).a, 1) : null;

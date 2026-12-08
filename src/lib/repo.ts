@@ -107,13 +107,24 @@ interface IndexLook {
 
 interface Index {
   ref: string;
-  base: { rig: string; idle: string; walk: string; run: string; fastRun: string; mountedIdle: string; mountedRun: string };
+  base: {
+    rig: string;
+    idle: string;
+    walk: string;
+    run: string;
+    fastRun: string;
+    mountedIdle: string;
+    mountedRun: string;
+    emblemFont: string;
+  };
   dirs: string[];
   addresses: Record<string, string>;
   files: Record<string, string>;
   /** The textures the game does not repeat: Unity's wrap mode across and up (1 clamp, 2 mirror). */
   wraps?: Record<string, [number, number]>;
   numbers: Record<string, number[]>;
+  /** The empire colours' and the icons' (shapes included) ids in their short-link order. */
+  emblemNumbers: { colors: number[]; icons: number[] };
   mounts: MountDef[];
   deployables: { prefabs: Record<string, DeployablePrefab>; looks: IndexLook[] };
 }
@@ -155,6 +166,8 @@ export const MOTION_PATHS = {
   fastRun: unpack(index.base.fastRun),
 };
 export const MOUNTED_PATHS = { idle: unpack(index.base.mountedIdle), run: unpack(index.base.mountedRun) };
+/** The TextMeshPro font asset whose SDF atlas holds the empires' icons and shapes. */
+export const EMBLEM_FONT_PATH = unpack(index.base.emblemFont);
 
 const mounts = new Map<number, MountDef>(
   index.mounts.map((m) => [
@@ -228,4 +241,9 @@ export function iconUrl(iconAssetName: string): string | null {
 /** The collectible ids of a type in their short-link order (see scripts/numbering.ts). */
 export function linkNumbers(type: number): number[] {
   return index.numbers[String(type)] ?? [];
+}
+
+/** The empire colours' or the icons' (shapes included) ids in their short-link order. */
+export function emblemLinkNumbers(list: "colors" | "icons"): number[] {
+  return index.emblemNumbers?.[list] ?? [];
 }

@@ -25,6 +25,8 @@ export interface CelParams {
   specStrength: number;
   smoothness: number;
   doubleSided: boolean;
+  /** The flag shader's emblem settings (the capes'): the emblem's size and the icon outline's thresholds. */
+  emblem?: { scale: number; outlineStart: number; outlineEnd: number };
 }
 
 export const light = {
@@ -77,18 +79,42 @@ uniform float specStrength;
 uniform float smoothness;
 uniform vec3 lightDirection;
 uniform vec3 lightColor;
+uniform bool hasEmblem;
+uniform vec3 emblemCloth;
+uniform vec3 emblemShapeColor;
+uniform vec3 emblemIconColor;
+uniform sampler2D emblemShape;
+uniform sampler2D emblemIcon;
+uniform float emblemScale;
+uniform float outlineStart;
+uniform float outlineEnd;
 varying vec2 vUv;
 varying vec3 vWorldNormal;
 varying vec3 vWorldPos;
+
+// The flag shader's OverlayEmblem (EmpireEmblem.hlsl): the shape over the cloth, the icon at half size over both,
+// outlined in the shape's colour. The game's graph reads a second UV set that the capes' meshes do not have; the
+// emblem it draws sits where their only set puts it.
+vec3 overlayEmblem() {
+  vec2 shapeUv = (vUv - 0.5) / emblemScale + 0.5;
+  vec2 iconUv = (vUv - 0.5) / (emblemScale * 0.5) + 0.5;
+  float shapeA = texture2D(emblemShape, shapeUv).r;
+  float iconA = texture2D(emblemIcon, iconUv).r;
+  vec3 c = shapeA > 0.5 ? emblemShapeColor : emblemCloth;
+  if (iconA > outlineEnd) c = emblemIconColor;
+  else if (iconA > outlineStart) c = emblemShapeColor;
+  return c;
+}
 
 void main() {
   vec4 t = hasMainTex ? texture2D(mainTex, vUv) : vec4(1.0);
   if (t.a < 0.001) discard;
   vec3 tex = splitChannel ? vec3(t.r) : t.rgb;
 
-  vec3 below = step(color, vec3(0.5));
-  vec3 overlay = 2.0 * color * tex * below + (1.0 - below) * (1.0 - 2.0 * (1.0 - color) * (1.0 - tex));
-  vec3 albedo = mix(color, overlay, texStrength);
+  vec3 base = hasEmblem ? overlayEmblem() : color;
+  vec3 below = step(base, vec3(0.5));
+  vec3 overlay = 2.0 * base * tex * below + (1.0 - below) * (1.0 - 2.0 * (1.0 - base) * (1.0 - tex));
+  vec3 albedo = mix(base, overlay, texStrength);
 
   vec3 N = normalize(vWorldNormal);
   if (!gl_FrontFacing) N = -N;
@@ -148,6 +174,32 @@ export function createCelMaterial(p: CelParams): THREE.ShaderMaterial {
       smoothness: { value: p.smoothness },
       lightDirection: light.direction,
       lightColor: light.color,
+      hasEmblem: { value: false },
+      emblemCloth: { value: new THREE.Color() },
+      emblemShapeColor: { value: new THREE.Color() },
+      emblemIconColor: { value: new THREE.Color() },
+      emblemShape: { value: null },
+      emblemIcon: { value: null },
+      emblemScale: { value: p.emblem?.scale ?? 1 },
+      outlineStart: { value: p.emblem?.outlineStart ?? 0.2 },
+      outlineEnd: { value: p.emblem?.outlineEnd ?? 0.5 },
     },
+    userData: { flag: p.emblem !== undefined },
   });
+}
+
+/** Paints an emblem on a flag material (a cape's), or takes it off; other materials are left alone. */
+export function setMaterialEmblem(
+  material: THREE.Material,
+  paint: { cloth: THREE.Color; shapeColor: THREE.Color; iconColor: THREE.Color; shape: THREE.Texture; icon: THREE.Texture } | null,
+) {
+  if (!material.userData.flag) return;
+  const u = (material as THREE.ShaderMaterial).uniforms;
+  u.hasEmblem.value = paint !== null;
+  if (!paint) return;
+  u.emblemCloth.value.copy(paint.cloth);
+  u.emblemShapeColor.value.copy(paint.shapeColor);
+  u.emblemIconColor.value.copy(paint.iconColor);
+  u.emblemShape.value = paint.shape;
+  u.emblemIcon.value = paint.icon;
 }

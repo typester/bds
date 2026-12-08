@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { resolveDeployables, type ClientDeployable, type DeployablePrefab } from "./deployables.ts";
 import { resolveMounts, type ClientPrefab } from "./mounts.ts";
-import { mergeNumbers } from "./numbering.ts";
+import { mergeEmblemNumbers, mergeNumbers } from "./numbering.ts";
 
 const REPO = "https://github.com/clockworklabs/BitCraftPublic.git";
 const root = path.resolve(import.meta.dirname, "..");
@@ -27,6 +27,8 @@ const SPARSE = [
   "/Assets/_Project/StaticData/ScriptableObjects/Collectible/*.meta",
   "/Assets/_Project/StaticData/ScriptableObjects/Deployable/*.asset",
   "/Assets/_Project/StaticData/ScriptableObjects/DeployableAppearanceOverride/*.asset",
+  "/Assets/_Project/StaticData/ScriptableObjects/EmpireColor/*.asset",
+  "/Assets/_Project/StaticData/ScriptableObjects/EmpireIcon/*.asset",
   "/Assets/_Project/StaticAssets/_AddressedAssets/Prefabs/Vehicles/*.prefab",
   "/Assets/_Project/StaticAssets/FBXs/Mounts/**/*.controller",
   // The boats', carts', caches' and the stand's materials, the prefabs nested in them, and the controllers of the
@@ -56,6 +58,9 @@ const SPARSE = [
 const DRESSED_TYPES = new Set([1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 13, 14, 16, 18, 23, 24, 25]);
 
 const RIG = "Assets/_Project/StaticAssets/FBXs/Character/PlayerCharGeneric_VisualRig.fbx";
+// The font the cape's EmpireEmblem component cuts an empire's icon and shape from (Character.prefab's _fontAsset,
+// "EmpireIcons SDF"); only its path goes in the index, found through the .meta files.
+const EMBLEM_FONT_GUID = "0304297fda36c9545a4d47f63a51d848";
 // The clips the game's player animator plays standing, walking and running (PlayerCharacterAnimatorController's Idle
 // state, Walk_BlendTree, and Run_BlendTree at normal and at high speed).
 const TRAVERSAL = "Assets/_Project/StaticAssets/FBXs/Character/PlayerCharGeneric_Animations_Traversal";
@@ -202,8 +207,17 @@ function main() {
     const guid = addressOf.get(`Sprites/${icon}`);
     if (guid) addRoot(`Sprites/${icon}`, guid);
   }
-  const previous = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")).numbers : undefined;
-  const numbers = mergeNumbers(previous, idsByType);
+  const previous = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")) : undefined;
+  const numbers = mergeNumbers(previous?.numbers, idsByType);
+  const soIds = (dir: string) => {
+    const full = path.join(assets, "_Project", "StaticData", "ScriptableObjects", dir);
+    return fs
+      .readdirSync(full)
+      .filter((f) => f.endsWith(".asset"))
+      .map((f) => Number(/\n  id: (-?\d+)/.exec(fs.readFileSync(path.join(full, f), "utf8"))?.[1]))
+      .filter(Number.isFinite);
+  };
+  const emblemNumbers = mergeEmblemNumbers(previous?.emblemNumbers, soIds("EmpireColor"), soIds("EmpireIcon"));
 
   const client = JSON.parse(fs.readFileSync(path.join(root, "scripts", "mounts-client.json"), "utf8")) as Record<string, ClientPrefab>;
   const { mounts, problems } = resolveMounts({ clone, pathOf, addressOf }, client);
@@ -227,6 +241,8 @@ function main() {
   for (const p of [RIG, ...Object.values(MOTIONS)]) {
     if (!fs.existsSync(path.join(clone, `${p}.meta`))) throw new Error(`${p} is not in the repository at ${commit}`);
   }
+  const emblemFont = pathOf.get(EMBLEM_FONT_GUID);
+  if (!emblemFont) throw new Error(`the emblem font ${EMBLEM_FONT_GUID} is not in the repository at ${commit}`);
 
   // Paths are stored as "<directory index>/<file name>", relative to Assets/, to keep the index small.
   const dirs: string[] = [];
@@ -254,7 +270,11 @@ function main() {
     const [u, v] = [wrap("U"), wrap("V")];
     if (u || v) wraps[g] = [u, v];
   }
-  const base = { rig: pack(RIG), ...Object.fromEntries(Object.entries(MOTIONS).map(([m, p]) => [m, pack(p)])) };
+  const base = {
+    rig: pack(RIG),
+    ...Object.fromEntries(Object.entries(MOTIONS).map(([m, p]) => [m, pack(p)])),
+    emblemFont: pack(emblemFont),
+  };
   const mountEntries = mounts.map((m) => ({
     id: m.collectible,
     fbx: pack(m.fbx),
@@ -291,7 +311,18 @@ function main() {
         : {}),
     })),
   };
-  const index = { ref: commit, base, dirs, addresses, files, wraps, numbers, mounts: mountEntries, deployables: deployableEntries };
+  const index = {
+    ref: commit,
+    base,
+    dirs,
+    addresses,
+    files,
+    wraps,
+    numbers,
+    emblemNumbers,
+    mounts: mountEntries,
+    deployables: deployableEntries,
+  };
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(index) + "\n");
 
@@ -303,6 +334,7 @@ function main() {
   console.log(`commit ${commit}`);
   console.log(`${roots.size} addresses, ${keep.size} referenced files: ${[...kinds].map(([k, n]) => `${n} ${k}`).join(", ")}`);
   console.log(`link numbers: ${Object.entries(numbers).map(([t, ids]) => `type ${t} ${ids.length}`).join(", ")}`);
+  console.log(`emblem numbers: ${emblemNumbers.colors.length} colours, ${emblemNumbers.icons.length} icons and shapes`);
   console.log(`${mounts.length} mounts`);
   console.log(`${deployables.looks.length} boats, carts and caches from ${Object.keys(deployables.prefabs).length} prefabs`);
   console.log(`${(fs.statSync(out).size / 1024).toFixed(0)} KB written to ${path.relative(root, out)}`);

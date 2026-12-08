@@ -19,6 +19,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BRANCH: ${{ github.head_ref }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -29,7 +30,6 @@ jobs:
       - run: npm run build
       - name: deploy
         env:
-          BRANCH: ${{ github.head_ref }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
         run: npx --yes wrangler pages deploy dist --project-name=bds --branch="$BRANCH"
       - name: comment
@@ -38,8 +38,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          entry='select(.type == "pages-deploy-detailed")'
-          url=$(jq -r "$entry | .url" "$RUNNER_TEMP/wrangler.ndjson")
-          alias=$(jq -r "$entry | .alias // .url" "$RUNNER_TEMP/wrangler.ndjson")
+          url=$(jq -r 'select(.type == "pages-deploy-detailed") | .url' "$RUNNER_TEMP/wrangler.ndjson")
+          label=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g')
           gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --edit-last --create-if-none \
-            --body "Preview: $alias (${SHA:0:7}: $url)"
+            --body "Preview: https://$label.${url#https://*.} (${SHA:0:7}: $url)"

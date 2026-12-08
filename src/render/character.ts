@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
-import { fetchText, MOTION_PATHS, MOUNTED_PATHS, pathOfAddress, pathOfGuid, RIG_PATH } from "@/lib/repo";
+import { fetchText, MOTION_PATHS, MOUNTED_PATHS, pathOfAddress, pathOfGuid, RIG_PATH, type ClipRef } from "@/lib/repo";
+import { clipFileId } from "@/lib/unityId";
 import { asList, asMap, asRef, parseUnityYaml, type Ref } from "@/lib/unityYaml";
 import { loadFbx } from "./fbx";
 import { createMaterial, loadMaterialDef, type MaterialDef } from "./materials";
@@ -132,7 +133,7 @@ export class Character {
   private readonly current = new Map<Slot, THREE.Object3D>();
   private readonly requests = new Map<Slot, number>();
   private readonly mixer: THREE.AnimationMixer;
-  private readonly actions = new Map<Motion, THREE.AnimationAction>();
+  private readonly actions = new Map<string, THREE.AnimationAction>();
   private playing: THREE.AnimationAction | null = null;
   private motionTicket = 0;
   private skin: MaterialDef | null = null;
@@ -188,13 +189,47 @@ export class Character {
     if (ticket !== this.motionTicket) return;
     const duration = action.getClip().duration;
     const leadDuration = lead?.getClip().duration ?? duration;
-    action.timeScale = duration / leadDuration;
+    this.blendTo(action, duration / leadDuration);
+    if (lead) action.time = (lead.time / leadDuration) * duration;
+  }
+
+  /**
+   * Blends into a clip of an FBX named by its Unity file ID (a seat's, as the player's controller references it),
+   * played at `speed`; of calls made while a clip is on its way, the last wins, as with setMotion.
+   */
+  async setClip(ref: ClipRef, speed = 1) {
+    const ticket = ++this.motionTicket;
+    const key = `${ref.file}#${ref.id}`;
+    let action = this.actions.get(key);
+    if (!action) {
+      const fbx = await loadFbx(ref.file);
+      // Unity's import can name a file's only take otherwise than the file does (PlayerChar_Stand_Steer2's "STAND
+      // STEER" is "STAND STEERING" in the FBX), so the ID it gives matches no name; such a file has the one clip.
+      const takes = fbx.animations.filter((c) => !/pose/i.test(c.name));
+      const clip = fbx.animations.find((c) => clipFileId(c.name) === ref.id) ?? (takes.length === 1 ? takes[0] : undefined);
+      if (!clip) throw new Error(`No clip ${ref.id} in ${ref.file}`);
+      action = this.mixer.clipAction(clip);
+      this.actions.set(key, action);
+    }
+    if (ticket !== this.motionTicket) return;
+    this.blendTo(action, speed);
+  }
+
+  private blendTo(action: THREE.AnimationAction, timeScale: number) {
+    action.timeScale = timeScale;
     if (action !== this.playing) {
       action.reset().play();
       this.playing?.crossFadeTo(action, CROSSFADE_SECONDS, false);
       this.playing = action;
     }
-    if (lead) action.time = (lead.time / leadDuration) * duration;
+  }
+
+  /** The bones of an arm, shoulder to hand ("L" or "R"), as the rig names them once sanitized. */
+  arm(side: "L" | "R"): [THREE.Bone, THREE.Bone, THREE.Bone] | null {
+    const upper = this.bones.get(`DEF-ARM${side}`);
+    const lower = this.bones.get(`DEF-FOREARM${side}`);
+    const hand = this.bones.get(`DEF-HAND${side}`);
+    return upper && lower && hand ? [upper, lower, hand] : null;
   }
 
   /** Ends a blend at once, so the pose is the playing motion's: for framing right after getting on or off a mount. */

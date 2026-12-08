@@ -150,18 +150,20 @@ export interface UnityDocument {
   fileId: string;
   type: string;
   value: YamlMap;
+  /** A stand-in for an object of a prefab instance: it holds only the source object and the instance. */
+  stripped: boolean;
 }
 
 /** Every document of a prefab or a controller, with the class and local file ID its "--- !u!<class> &<id>" header gives. */
 export function parseUnityDocuments(text: string): UnityDocument[] {
   const out: UnityDocument[] = [];
-  const parts = text.split(/^--- !u!(\d+) &(-?\d+)(?: stripped)?[ \t]*$/m);
-  for (let i = 1; i + 2 < parts.length; i += 3) {
-    const root = new Parser(logicalLines(parts[i + 2])).parseBlock(0);
+  const parts = text.split(/^--- !u!(\d+) &(-?\d+)( stripped)?[ \t]*$/m);
+  for (let i = 1; i + 3 < parts.length; i += 4) {
+    const root = new Parser(logicalLines(parts[i + 3])).parseBlock(0);
     if (typeof root !== "object" || Array.isArray(root)) continue;
     const [type, value] = Object.entries(root)[0] ?? [];
     if (!type || !value || typeof value !== "object" || Array.isArray(value)) continue;
-    out.push({ classId: Number(parts[i]), fileId: parts[i + 1], type, value });
+    out.push({ classId: Number(parts[i]), fileId: parts[i + 1], type, value, stripped: parts[i + 2] !== undefined });
   }
   return out;
 }

@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { cachedFetch } from "@/lib/assetCache";
-import { fetchText, pathOfGuid, rawUrl } from "@/lib/repo";
+import { fetchText, pathOfGuid, rawUrl, wrapOfGuid } from "@/lib/repo";
 import { asMap, asRef, namedEntries, parseUnityYaml, type YamlValue } from "@/lib/unityYaml";
+import { decodePsd } from "@/lib/psd";
 import { createCelMaterial, type CelParams } from "./celMaterial";
 
 const SHADER_CEL = "28b5b31d78faf8a48bcf07d21897eff3";
@@ -13,38 +14,70 @@ const textureLoader = new THREE.TextureLoader();
 textureLoader.setCrossOrigin("anonymous");
 const textures = new Map<string, Promise<THREE.Texture | null>>();
 
-async function loadImageTexture(url: string): Promise<THREE.Texture> {
-  const response = await cachedFetch(url);
-  if (!response.ok) throw new Error(`${response.status} for ${url}`);
-  const objectUrl = URL.createObjectURL(await response.blob());
-  try {
-    const t = await textureLoader.loadAsync(objectUrl);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 4;
-    return t;
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
+/** How a texture is sampled: a cel ramp is data, read point by point (its import settings in the game). */
+export interface TextureOptions {
+  ramp?: boolean;
 }
 
-function loadTexture(guid: string | undefined): Promise<THREE.Texture | null> {
+const WRAPS: THREE.Wrapping[] = [THREE.RepeatWrapping, THREE.ClampToEdgeWrapping, THREE.MirroredRepeatWrapping];
+
+async function loadImageTexture(url: string, wrap: [number, number], options: TextureOptions): Promise<THREE.Texture> {
+  const response = await cachedFetch(url);
+  if (!response.ok) throw new Error(`${response.status} for ${url}`);
+  let t: THREE.Texture;
+  if (/\.psd$/i.test(url)) {
+    t = psdTexture(await response.arrayBuffer());
+  } else {
+    const objectUrl = URL.createObjectURL(await response.blob());
+    try {
+      t = await textureLoader.loadAsync(objectUrl);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+  t.colorSpace = options.ramp ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  t.wrapS = options.ramp ? THREE.ClampToEdgeWrapping : (WRAPS[wrap[0]] ?? THREE.RepeatWrapping);
+  t.wrapT = options.ramp ? THREE.ClampToEdgeWrapping : (WRAPS[wrap[1]] ?? THREE.RepeatWrapping);
+  if (options.ramp) {
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+  }
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+export function loadTexture(guid: string | undefined, options: TextureOptions = {}): Promise<THREE.Texture | null> {
   if (!guid) return Promise.resolve(null);
-  let p = textures.get(guid);
+  const key = options.ramp ? `${guid}:ramp` : guid;
+  let p = textures.get(key);
   if (!p) {
     const path = pathOfGuid(guid);
-    p = path ? loadImageTexture(rawUrl(path)).catch(() => null) : Promise.resolve(null);
-    textures.set(guid, p);
+    p = path ? loadImageTexture(rawUrl(path), wrapOfGuid(guid), options).catch(() => null) : Promise.resolve(null);
+    textures.set(key, p);
   }
   return p;
 }
 
-function num(v: YamlValue | undefined, fallback: number): number {
+/** A Photoshop file's merged image, as one texture (the boats' party materials use one). */
+function psdTexture(buffer: ArrayBuffer): THREE.DataTexture {
+  const image = decodePsd(buffer);
+  const texture = new THREE.DataTexture(image.data, image.width, image.height, THREE.RGBAFormat);
+  // The rows run from the top, as an image's do.
+  texture.flipY = true;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  return texture;
+}
+
+export function num(v: YamlValue | undefined, fallback: number): number {
   const n = typeof v === "string" ? Number(v) : NaN;
   return Number.isFinite(n) ? n : fallback;
 }
 
-function srgb(v: YamlValue | undefined, fallback: [number, number, number]): THREE.Color {
+export function srgb(v: YamlValue | undefined, fallback: [number, number, number]): THREE.Color {
   const m = asMap(v);
   const c = [num(m.r, fallback[0]), num(m.g, fallback[1]), num(m.b, fallback[2])];
   return new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);

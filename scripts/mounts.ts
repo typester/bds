@@ -35,6 +35,8 @@ export interface MountClip {
   file: string;
   /** The clip's local file ID in its FBX: xxHash64 of "Type:AnimationClip-><name>0" (src/lib/unityId.ts). */
   id: string;
+  /** The take's frames Unity's import makes the clip of, first and last, when the `.meta` names them. */
+  frames?: [number, number];
 }
 
 export interface MountDef {
@@ -138,6 +140,20 @@ function findController(repo: Repo, prefab: string, seen = new Set<string>()): s
   return null;
 }
 
+/**
+ * The frames Unity's import makes an FBX's clip of, first and last: its `.meta`'s clipAnimations entry with that
+ * internal ID. A take can hold keys past them (TerrorBird_Run's reach frame 40; the game's clip ends at 24).
+ */
+export function clipFrames(meta: string, id: string): [number, number] | undefined {
+  for (const entry of meta.matchAll(/\n {4}- serializedVersion: \d+((?:\n {6}.*)*)/g)) {
+    const field = (name: string) => new RegExp(`^ {6}${name}: (-?[\\d.]+)$`, "m").exec(entry[1])?.[1];
+    if (field("internalID") !== id) continue;
+    const [first, last] = [Number(field("firstFrame")), Number(field("lastFrame"))];
+    return Number.isFinite(first) && Number.isFinite(last) ? [first, last] : undefined;
+  }
+  return undefined;
+}
+
 /** The idle and run clips of a controller's Locomotion blend tree (threshold 0 and its highest). */
 function locomotion(repo: Repo, controller: string): { idle: MountClip; run: MountClip } | null {
   const docs = documents(repo, controller);
@@ -153,7 +169,10 @@ function locomotion(repo: Repo, controller: string): { idle: MountClip; run: Mou
   if (children.length < 2) return null;
   const clip = (c: (typeof children)[number]): MountClip | null => {
     const file = repo.pathOf.get(c.ref!.guid!);
-    return file ? { file, id: c.ref!.fileID } : null;
+    if (!file) return null;
+    const meta = path.join(repo.clone, `${file}.meta`);
+    const frames = fs.existsSync(meta) ? clipFrames(fs.readFileSync(meta, "utf8"), c.ref!.fileID) : undefined;
+    return { file, id: c.ref!.fileID, ...(frames ? { frames } : {}) };
   };
   const idle = clip(children[0]);
   const run = clip(children[children.length - 1]);

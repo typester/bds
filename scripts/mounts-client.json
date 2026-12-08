@@ -1,4 +1,16 @@
 {
+ "BisonMount.prefab": {
+  "materials": {
+   "Bison": [
+    "Bison"
+   ],
+   "Bison_Saddle": [
+    "BisonSaddle"
+   ]
+  },
+  "seat": "DEF - SADDLE",
+  "springBones": []
+ },
  "DeerMountEverwoods1.prefab": {
   "materials": {
    "Mount_DeerEverwood3": [
@@ -546,6 +558,18 @@
    ]
   },
   "seat": "DEF-Saddle",
+  "springBones": []
+ },
+ "TerrorbirdMount.prefab": {
+  "materials": {
+   "terror bird": [
+    "TerrorBird"
+   ],
+   "terrorbird saddle": [
+    "TerrorBirdSaddle"
+   ]
+  },
+  "seat": "DEF - SADDLE",
   "springBones": []
  }
 }

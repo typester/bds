@@ -4,7 +4,7 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import type { ClipRef, MountDef } from "@/lib/repo";
 import { clipFileId } from "@/lib/unityId";
 import { CROSSFADE_SECONDS } from "./character";
-import { loadFbx } from "./fbx";
+import { clipInFrames, loadFbx } from "./fbx";
 import { createMaterial, loadMaterialDef } from "./materials";
 import { SpringBone } from "./springBone";
 
@@ -24,11 +24,12 @@ function firstNamed(root: THREE.Object3D, name: string): THREE.Object3D | null {
   return found;
 }
 
+/** A mount's clip as the game's import makes it, cut to its frames (the Terrorbird's run holds keys past them). */
 async function clipOf(ref: ClipRef): Promise<THREE.AnimationClip> {
   const fbx = await loadFbx(ref.file);
   const clip = fbx.animations.find((c) => clipFileId(c.name) === ref.id);
   if (!clip) throw new Error(`No clip ${ref.id} in ${ref.file}`);
-  return clip;
+  return clipInFrames(clip, ref.frames, fbx.userData.frameRate ?? null);
 }
 
 /** An animal the character rides, built as its prefab places it, facing the stage's front with its saddle level. */

@@ -1,22 +1,33 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { MountDef } from "@/lib/repo";
+import type { DeployableDef, MountDef } from "@/lib/repo";
+import { reach } from "./armIk";
 import { Character, type Motion } from "./character";
 import { light } from "./celMaterial";
+import { Deployable } from "./deployable";
 import { Mount } from "./mount";
 
 // The key light keeps this direction relative to the camera, so the side in view is the lit one.
 const LIGHT_IN_VIEW = new THREE.Vector3(-0.45, 0.55, 0.7).normalize();
 // Below this width (px) the centred character reaches the motion buttons.
 const NARROW_STAGE = 600;
-// A mounted character is framed from this far round to its left, so the animal's length shows.
+// A riding character is framed from this far round to its left, so a mount's, a boat's or a cart's length shows.
 const MOUNTED_VIEW_ANGLE = THREE.MathUtils.degToRad(35);
+// A cache stands this far (stage metres) to the right of the character; beside what it rides, it stands level with
+// its back end, where the front-left view does not put it in front of the ride.
+const CACHE_GAP = 0.4;
 // No frame counts as longer than Unity's default maximum delta time, as in the game: the goats' ears step by the frame's
 // time, and a tab shown again after a while would fling them.
 const MAX_FRAME_SECONDS = 1 / 3;
 
-/** What the stage's buttons pick; on a mount, anything but idle is the mount's run. */
+/** What the stage's buttons pick; on a mount, a boat or a cart, anything but idle is its run, sail or pull. */
 export type StageMotion = Extract<Motion, "idle" | "walk" | "run" | "fastRun">;
+
+/** What the character can ride: an animal (a mount), or a boat or a cart. */
+export type RideDef = MountDef | DeployableDef;
+type Ride = Mount | Deployable;
+
+const isDeployable = (def: RideDef): def is DeployableDef => "kind" in def;
 
 const seatPosition = new THREE.Vector3();
 const seatQuaternion = new THREE.Quaternion();
@@ -27,9 +38,11 @@ export class Viewer {
   readonly camera = new THREE.PerspectiveCamera(30, 1, 0.01, 1000);
   readonly controls: OrbitControls;
   character: Character | null = null;
-  mount: Mount | null = null;
+  ride: Ride | null = null;
+  cache: Deployable | null = null;
   private motion: StageMotion = "idle";
-  private mountTicket = 0;
+  private rideTicket = 0;
+  private cacheTicket = 0;
   private readonly timer = new THREE.Timer();
   private readonly resizeObserver: ResizeObserver;
   private frame = 0;
@@ -67,60 +80,116 @@ export class Viewer {
     return character;
   }
 
-  /** Seats the character on a mount, or with null puts it back on its feet; of quick calls, the last wins. */
-  async setMount(def: MountDef | null) {
-    const ticket = ++this.mountTicket;
-    if (this.mount?.def === def) return;
-    const mount = def ? await Mount.load(def) : null;
-    if (ticket !== this.mountTicket) {
-      mount?.dispose();
+  /**
+   * Seats the character on a mount, a boat or a cart, or with null puts it back on its feet; of quick calls, the last
+   * wins.
+   */
+  async setRide(def: RideDef | null) {
+    const ticket = ++this.rideTicket;
+    if (this.ride?.def === def) return;
+    const ride = def ? await (isDeployable(def) ? Deployable.load(def) : Mount.load(def)) : null;
+    if (ticket !== this.rideTicket) {
+      ride?.dispose();
       return;
     }
-    this.mount?.dispose();
-    this.mount = mount;
-    if (mount) this.scene.add(mount.root);
+    this.ride?.dispose();
+    this.ride = ride;
+    if (ride) this.scene.add(ride.root);
     else this.character?.stand();
-    this.mount?.update(0);
+    this.ride?.update(0);
     await this.setMotion(this.motion);
-    if (ticket !== this.mountTicket) return;
+    if (ticket !== this.rideTicket) return;
     this.character?.finishBlend();
     this.frameCharacter();
   }
 
-  /** Plays a motion; on a mount the animal idles or runs and the character rides it, as the game's horse riding. */
+  /** Sets a cache beside the character, or with null takes it away; of quick calls, the last wins. */
+  async setCache(def: DeployableDef | null) {
+    const ticket = ++this.cacheTicket;
+    if (this.cache?.def === def) return;
+    const cache = def ? await Deployable.load(def) : null;
+    if (ticket !== this.cacheTicket) {
+      cache?.dispose();
+      return;
+    }
+    this.cache?.dispose();
+    this.cache = cache;
+    if (cache) this.scene.add(cache.root);
+    this.frameCharacter();
+  }
+
+  /**
+   * Plays a motion; on a mount the animal idles or runs and the character rides it, as the game's horse riding; on a
+   * boat or a cart it rests or moves, the driver in the seat's clips.
+   */
   async setMotion(motion: StageMotion) {
     this.motion = motion;
     if (!this.character) return;
-    if (this.mount) {
-      const running = motion !== "idle";
-      this.mount.setRunning(running);
-      await this.character.setMotion(running ? "mountedRun" : "mountedIdle", this.mount.lead);
+    const moving = motion !== "idle";
+    const ride = this.ride;
+    if (ride instanceof Mount) {
+      ride.setRunning(moving);
+      await this.character.setMotion(moving ? "mountedRun" : "mountedIdle", ride.lead);
+    } else if (ride?.def.seat) {
+      ride.setMoving(moving);
+      const seat = ride.def.seat;
+      await this.character.setClip(moving ? seat.moving : seat.idle, moving ? seat.movingSpeed : 1);
     } else {
       await this.character.setMotion(motion);
     }
   }
 
-  /** Frames the character (and its mount) from the front, or on a mount from the front-left, after its parts are on. */
+  private followSeat() {
+    if (!this.ride || !this.character) return;
+    this.ride.seatPose(seatPosition, seatQuaternion);
+    this.character.follow(seatPosition, seatQuaternion);
+    const hands = this.ride instanceof Deployable ? this.ride.handTargets() : null;
+    if (!hands) return;
+    this.character.root.updateMatrixWorld(true);
+    (["L", "R"] as const).forEach((side, i) => {
+      const arm = this.character!.arm(side);
+      if (arm) reach(...arm, hands[i]);
+    });
+  }
+
+  /** The character's box (its skinned parts), with what it rides, in the stage's frame. */
+  private bodyBox(): THREE.Box3 {
+    const box = new THREE.Box3();
+    this.scene.updateMatrixWorld(true);
+    this.character?.root.traverse((o) => {
+      const skinned = o as THREE.SkinnedMesh;
+      if (!skinned.isSkinnedMesh || !skinned.visible) return;
+      skinned.computeBoundingBox();
+      box.union(skinned.boundingBox!.clone().applyMatrix4(skinned.matrixWorld));
+    });
+    for (const mesh of this.ride?.meshes() ?? []) box.union(meshBox(mesh));
+    return box;
+  }
+
+  private placeCache() {
+    if (!this.cache) return;
+    this.cache.root.position.set(0, 0, 0);
+    this.cache.root.updateMatrixWorld(true);
+    const own = new THREE.Box3();
+    for (const mesh of this.cache.meshes()) own.union(meshBox(mesh));
+    const body = this.bodyBox();
+    if (own.isEmpty() || body.isEmpty()) return;
+    const z = this.ride ? body.min.z - own.min.z : body.getCenter(new THREE.Vector3()).z - own.getCenter(new THREE.Vector3()).z;
+    this.cache.root.position.set(body.max.x + CACHE_GAP - own.min.x, 0, z);
+    this.cache.update(0);
+  }
+
+  /**
+   * Frames the character (with what it rides and its cache) from the front, or riding from the front-left, after its
+   * parts are on.
+   */
   frameCharacter() {
     if (!this.character) return;
-    if (this.mount) {
-      this.mount.seatPose(seatPosition, seatQuaternion);
-      this.character.follow(seatPosition, seatQuaternion);
-    }
-    this.scene.updateMatrixWorld(true);
-    const box = new THREE.Box3();
-    const add = (mesh: THREE.Mesh) => {
-      const skinned = mesh as THREE.SkinnedMesh;
-      if (!mesh.visible) return;
-      if (skinned.isSkinnedMesh) {
-        skinned.computeBoundingBox();
-        box.union(skinned.boundingBox!.clone().applyMatrix4(skinned.matrixWorld));
-      }
-    };
-    this.character.root.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) add(o as THREE.Mesh);
-    });
-    for (const mesh of this.mount?.meshes() ?? []) add(mesh);
+    this.followSeat();
+    // A cache set before the character's parts were on is placed again now that its size is known.
+    this.placeCache();
+    const box = this.bodyBox();
+    for (const mesh of this.cache?.meshes() ?? []) box.union(meshBox(mesh));
     if (box.isEmpty()) return;
     // Room above the head for a crown, which floats there, and on a narrow stage room under the feet for the motion
     // buttons in its bottom-left corner.
@@ -129,7 +198,7 @@ export class Viewer {
     if (this.host.clientWidth < NARROW_STAGE) box.min.y -= bodyHeight * 0.18;
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
-    const angle = this.mount ? MOUNTED_VIEW_ANGLE : 0;
+    const angle = this.ride ? MOUNTED_VIEW_ANGLE : 0;
     const across = Math.abs(Math.cos(angle)) * size.x + Math.abs(Math.sin(angle)) * size.z;
     const height = Math.max(size.y, across / Math.max(this.camera.aspect, 1e-6));
     const distance = height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) * 1.15;
@@ -205,12 +274,10 @@ export class Viewer {
     this.timer.update();
     const dt = Math.min(this.timer.getDelta(), MAX_FRAME_SECONDS);
     this.controls.update();
-    this.mount?.update(dt);
+    this.ride?.update(dt);
+    this.cache?.update(dt);
     this.character?.update(dt);
-    if (this.mount && this.character) {
-      this.mount.seatPose(seatPosition, seatQuaternion);
-      this.character.follow(seatPosition, seatQuaternion);
-    }
+    this.followSeat();
     light.direction.value.copy(LIGHT_IN_VIEW).applyQuaternion(this.camera.quaternion);
     this.renderer.render(this.scene, this.camera);
   };
@@ -227,4 +294,15 @@ export class Viewer {
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
+}
+
+/** A mesh's box in the stage's frame, posed if it is skinned. */
+function meshBox(mesh: THREE.Mesh): THREE.Box3 {
+  const skinned = mesh as THREE.SkinnedMesh;
+  if (skinned.isSkinnedMesh) {
+    skinned.computeBoundingBox();
+    return skinned.boundingBox!.clone().applyMatrix4(skinned.matrixWorld);
+  }
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+  return mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
 }

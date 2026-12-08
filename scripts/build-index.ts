@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { resolveDeployables, type ClientDeployable, type DeployablePrefab } from "./deployables.ts";
 import { resolveMounts, type ClientPrefab } from "./mounts.ts";
 import { mergeNumbers } from "./numbering.ts";
 
@@ -28,6 +29,21 @@ const SPARSE = [
   "/Assets/_Project/StaticData/ScriptableObjects/DeployableAppearanceOverride/*.asset",
   "/Assets/_Project/StaticAssets/_AddressedAssets/Prefabs/Vehicles/*.prefab",
   "/Assets/_Project/StaticAssets/FBXs/Mounts/**/*.controller",
+  // The boats', carts' and caches' materials, the prefabs nested in them, and the controllers of the boats, the player
+  // (its seats) and Svim.
+  "/Assets/_Project/StaticAssets/InProgress/**/*.mat",
+  "/Assets/_Project/StaticAssets/VFXs/Wind/*.mat",
+  "/Assets/_Project/StaticAssets/VFXs/Wind/*.prefab",
+  "/Assets/_Project/StaticAssets/VFXs/Boats/*.controller",
+  "/Assets/_Project/StaticAssets/Prefabs/Buildings/Clutter/*.mat",
+  "/Assets/_Project/StaticAssets/InProgress/Settlement_assets/Prefabs/Cart_Small.prefab",
+  "/Assets/_Project/StaticAssets/InProgress/DeployableCaches/Prefabs/*.prefab",
+  "/Assets/_Project/StaticAssets/InProgress/DungeonInteriorGreybox/dungeonProps/LostPiratesTreasure.prefab",
+  "/Assets/_Project/StaticAssets/InProgress/Uncharted/Prefabs/TreasureChest.prefab",
+  "/Assets/_Project/StaticAssets/_AddressedAssets/Prefabs/NPCs/Travelers/Svim.prefab",
+  "/Assets/_Project/StaticAssets/_AddressedAssets/Prefabs/Buildings/Tier4/Building/T4_Building_Chest.prefab",
+  "/Assets/_Project/StaticAssets/Animations/Character/PlayerCharacterAnimatorController.controller",
+  "/Assets/_Project/StaticAssets/Animations/Travelers/Svim/*.controller",
 ];
 
 // The collectible types this page dresses or seats the character on (collectible_desc.collectible_type tags):
@@ -80,14 +96,18 @@ function guidsIn(text: string): string[] {
 }
 
 // A material's live textures: the cel shader reads only its first three slots, the others are leftovers of older
-// graphs; the last two are the flag and fallback shaders' base textures.
+// graphs; the last two are the flag and fallback shaders' base textures. The stand-in for Flat Kit's Stylized Surface
+// (the boats', carts' and caches', and the crowns') also reads its cel ramps and its emission map.
 const LIVE_TEXTURES = ["MainTex", "Mask_R_Emission", "Texture2D_4e230a29ff8a4480b312afa2ee6020df", "_BaseMap", "_BaseTexture"];
+const SURFACE_TEXTURES = [...LIVE_TEXTURES, "_CelStepTexture", "_CelCurveTexture", "_EmissionMap"];
 const CEL_SHADER = "28b5b31d78faf8a48bcf07d21897eff3";
+const SURFACE_SHADER = "a98eec4f16d7c45fbbe7584b82968acf";
 
 function materialReferences(text: string): string[] {
   const refs: string[] = [];
-  const cel = new RegExp(`m_Shader: \\{[^}]*guid: ${CEL_SHADER}`).test(text);
-  for (const name of cel ? LIVE_TEXTURES.slice(0, 3) : LIVE_TEXTURES) {
+  const shader = (guid: string) => new RegExp(`m_Shader: \\{[^}]*guid: ${guid}`).test(text);
+  const live = shader(CEL_SHADER) ? LIVE_TEXTURES.slice(0, 3) : shader(SURFACE_SHADER) ? SURFACE_TEXTURES : LIVE_TEXTURES;
+  for (const name of live) {
     const m = new RegExp(`- ${name}:\\n\\s+m_Texture: \\{[^}]*guid: ([0-9a-f]{32})`).exec(text);
     if (m) refs.push(m[1]);
   }
@@ -176,6 +196,20 @@ function main() {
   if (problems.length) throw new Error(`mounts:\n  ${problems.join("\n  ")}`);
   for (const m of mounts) for (const guids of Object.values(m.materials)) for (const g of guids) follow(g, m.prefab);
 
+  const deployablesClient = JSON.parse(fs.readFileSync(path.join(root, "scripts", "deployables-client.json"), "utf8")) as Record<
+    string,
+    ClientDeployable
+  >;
+  const deployables = resolveDeployables({ clone, pathOf, addressOf }, deployablesClient);
+  if (deployables.problems.length) throw new Error(`deployables:\n  ${deployables.problems.join("\n  ")}`);
+  for (const [name, prefab] of Object.entries(deployables.prefabs)) {
+    for (const node of prefab.nodes) {
+      for (const draw of [...Object.values(node.draws ?? {}), ...(node.draw ? [node.draw] : [])]) {
+        for (const g of draw.materials) if (g) follow(g, name);
+      }
+    }
+  }
+
   for (const p of [RIG, ...Object.values(MOTIONS)]) {
     if (!fs.existsSync(path.join(clone, `${p}.meta`))) throw new Error(`${p} is not in the repository at ${commit}`);
   }
@@ -209,7 +243,32 @@ function main() {
     run: { file: pack(m.run.file), id: m.run.id },
     springBones: m.springBones,
   }));
-  const index = { ref: commit, base, dirs, addresses, files, numbers, mounts: mountEntries };
+  const packPrefab = (p: DeployablePrefab): DeployablePrefab => ({
+    ...p,
+    nodes: p.nodes.map((n) => ({
+      ...n,
+      ...(n.fbx ? { fbx: pack(n.fbx) } : {}),
+      ...(n.mesh ? { mesh: { ...n.mesh, file: pack(n.mesh.file) } } : {}),
+    })),
+    ...(p.rocking ? { rocking: { ...p.rocking, idle: pack(p.rocking.idle), sail: pack(p.rocking.sail) } } : {}),
+    npcs: p.npcs.map((c) => ({ ...c, clip: { ...c.clip, file: pack(c.clip.file) } })),
+  });
+  const deployableEntries = {
+    prefabs: Object.fromEntries(Object.entries(deployables.prefabs).map(([name, p]) => [name, packPrefab(p)])),
+    looks: deployables.looks.map((l) => ({
+      ...l,
+      ...(l.seat
+        ? {
+            seat: {
+              idle: { ...l.seat.idle, file: pack(l.seat.idle.file) },
+              moving: { ...l.seat.moving, file: pack(l.seat.moving.file) },
+              movingSpeed: l.seat.movingSpeed,
+            },
+          }
+        : {}),
+    })),
+  };
+  const index = { ref: commit, base, dirs, addresses, files, numbers, mounts: mountEntries, deployables: deployableEntries };
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(index) + "\n");
 
@@ -222,6 +281,7 @@ function main() {
   console.log(`${roots.size} addresses, ${keep.size} referenced files: ${[...kinds].map(([k, n]) => `${n} ${k}`).join(", ")}`);
   console.log(`link numbers: ${Object.entries(numbers).map(([t, ids]) => `type ${t} ${ids.length}`).join(", ")}`);
   console.log(`${mounts.length} mounts`);
+  console.log(`${deployables.looks.length} boats, carts and caches from ${Object.keys(deployables.prefabs).length} prefabs`);
   console.log(`${(fs.statSync(out).size / 1024).toFixed(0)} KB written to ${path.relative(root, out)}`);
   if (missing.length) console.log(`${missing.length} references not found, e.g.\n  ${missing.slice(0, 8).join("\n  ")}`);
 }

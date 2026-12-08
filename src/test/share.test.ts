@@ -16,10 +16,10 @@ const numbersOf = (type: number) => NUMBERS[type] ?? [];
 describe("outfit links", () => {
   it("round-trips an outfit and leaves trailing empty slots out", () => {
     const wearing = new Map([
-      [TYPE.ClothesHead, 13],
-      [TYPE.ClothesTorso, 1049],
-      [TYPE.Hair, 7],
-      [TYPE.BodyColor, 6],
+      ["head", 13],
+      ["torso", 1049],
+      ["hair", 7],
+      ["skin", 6],
     ]);
     const text = encodeOutfit(wearing, numbersOf);
     // head 3, torso 50 ("1e"), then hands to cape empty, hair 1, then hair colour to eyes empty, skin 2.
@@ -28,12 +28,12 @@ describe("outfit links", () => {
   });
 
   it("writes a collectible with no number as an empty slot", () => {
-    expect(encodeOutfit(new Map([[TYPE.ClothesHead, 999]]), numbersOf)).toBe("1");
+    expect(encodeOutfit(new Map([["head", 999]]), numbersOf)).toBe("1");
   });
 
   it("writes the Mount slot's appearance as its number and a plain mount after the shared half", () => {
-    const skin = encodeOutfit(new Map([[TYPE.DeployableAppearanceOverride, 302]]), numbersOf);
-    const plain = encodeOutfit(new Map([[TYPE.Deployable, 403]]), numbersOf);
+    const skin = encodeOutfit(new Map([["mount", 302]]), numbersOf);
+    const plain = encodeOutfit(new Map([["mount", 403]]), numbersOf);
     expect(skin.slice(-2)).toBe("02");
     expect(parseInt(plain.slice(-2), 36)).toBe(SHARED_HALF + 3);
     expect(skin.length).toBe(1 + 2 * 16);
@@ -41,8 +41,24 @@ describe("outfit links", () => {
     expect(decodeOutfit(plain, numbersOf)).toEqual([403]);
   });
 
-  it("reads a link from before the Mount slot as it was", () => {
+  it("writes the Boat, Cart and Cache slots after the Mount slot, numbered as it is", () => {
+    const boat = encodeOutfit(new Map([["boat", 301]]), numbersOf);
+    const cart = encodeOutfit(new Map([["cart", 402]]), numbersOf);
+    const both = encodeOutfit(new Map([["mount", 302], ["cache", 401]]), numbersOf);
+    expect(boat.length).toBe(1 + 2 * 17);
+    expect(boat.slice(-2)).toBe("01");
+    expect(cart.length).toBe(1 + 2 * 18);
+    expect(parseInt(cart.slice(-2), 36)).toBe(SHARED_HALF + 2);
+    expect(both.length).toBe(1 + 2 * 19);
+    expect(both.slice(31, 33)).toBe("02");
+    expect(parseInt(both.slice(-2), 36)).toBe(SHARED_HALF + 1);
+    expect(decodeOutfit(boat, numbersOf)).toEqual([301]);
+    expect(decodeOutfit(both, numbersOf)).toEqual([302, 401]);
+  });
+
+  it("reads a link from before the Mount slot, and one from before the Boat slot, as they were", () => {
     expect(new Set(decodeOutfit("1031e0000000000010000000002", numbersOf))).toEqual(new Set([13, 1049, 7, 6]));
+    expect(decodeOutfit(`1${"00".repeat(15)}02`, numbersOf)).toEqual([302]);
   });
 
   it("refuses text of another version or shape", () => {

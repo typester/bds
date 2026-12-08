@@ -39,6 +39,68 @@ export interface MountDef {
   springBones: MountSpring[];
 }
 
+export type DeployableKind = "boat" | "cart" | "cache";
+
+/** What a renderer draws: one material GUID per sub-mesh ("" leaves one undrawn), and each sub-mesh's index count. */
+export interface DeployableDraw {
+  materials: string[];
+  counts: number[];
+}
+
+/** A part of a boat's, a cart's or a cache's prefab, as scripts/deployables.ts reads it; places are Unity's. */
+export interface DeployableNode {
+  name: string;
+  parent: number;
+  p: [number, number, number];
+  r: [number, number, number, number];
+  s: [number, number, number];
+  /** The root of an FBX's instance; the model's own nodes below it come from the file. */
+  fbx?: string;
+  /** That FBX's import Scale Factor, when it is not 1. */
+  importScale?: number;
+  /** What that FBX's instance draws, by mesh name. */
+  draws?: Record<string, DeployableDraw>;
+  /** A mesh of the prefab's own: its file (an FBX or a Unity mesh asset) and its name there. */
+  mesh?: { file: string; name: string; importScale?: number; center?: [number, number, number] };
+  draw?: DeployableDraw;
+}
+
+export interface DeployablePrefab {
+  nodes: DeployableNode[];
+  rocking?: { node: number; idle: string; sail: string };
+  seat?: number;
+  npcs: { node: number; clip: ClipRef }[];
+  vanes: number[];
+  sails?: {
+    bones: { node: number; bone: string; amplitude: number; timeOffset: number }[];
+    displacementMin: [number, number];
+    displacementMax: [number, number];
+    frequency: [number, number];
+    cascades: number;
+    falloff: number;
+  };
+  cart?: Record<string, number>;
+}
+
+/** A boat, a cart or a cache a collectible stands for, with its prefab. */
+export interface DeployableDef {
+  id: number;
+  kind: DeployableKind;
+  prefabName: string;
+  prefab: DeployablePrefab;
+  seat?: { idle: ClipRef; moving: ClipRef; movingSpeed: number };
+  /** On the ground, in the game's metres a second. */
+  speed: number;
+}
+
+interface IndexLook {
+  collectible: number;
+  kind: DeployableKind;
+  prefab: string;
+  seat?: { idle: ClipRef; moving: ClipRef; movingSpeed: number };
+  speed: number;
+}
+
 interface Index {
   ref: string;
   base: { rig: string; idle: string; walk: string; run: string; fastRun: string; mountedIdle: string; mountedRun: string };
@@ -47,6 +109,7 @@ interface Index {
   files: Record<string, string>;
   numbers: Record<string, number[]>;
   mounts: MountDef[];
+  deployables: { prefabs: Record<string, DeployablePrefab>; looks: IndexLook[] };
 }
 
 const index = rawIndex as unknown as Index;
@@ -92,6 +155,43 @@ const mounts = new Map<number, MountDef>(
 /** The animal a collectible (a deployable or its appearance) seats the character on, if it is one this page knows. */
 export function mountOf(collectibleId: number): MountDef | null {
   return mounts.get(collectibleId) ?? null;
+}
+
+const unpackClip = (c: ClipRef): ClipRef => ({ ...c, file: unpack(c.file) });
+
+const deployablePrefabs = new Map<string, DeployablePrefab>(
+  Object.entries(index.deployables.prefabs).map(([name, p]) => [
+    name,
+    {
+      ...p,
+      nodes: p.nodes.map((n) => ({
+        ...n,
+        ...(n.fbx ? { fbx: unpack(n.fbx) } : {}),
+        ...(n.mesh ? { mesh: { ...n.mesh, file: unpack(n.mesh.file) } } : {}),
+      })),
+      ...(p.rocking ? { rocking: { ...p.rocking, idle: unpack(p.rocking.idle), sail: unpack(p.rocking.sail) } } : {}),
+      npcs: p.npcs.map((c) => ({ ...c, clip: unpackClip(c.clip) })),
+    },
+  ]),
+);
+
+const deployables = new Map<number, DeployableDef>(
+  index.deployables.looks.map((l) => [
+    l.collectible,
+    {
+      id: l.collectible,
+      kind: l.kind,
+      prefabName: l.prefab,
+      prefab: deployablePrefabs.get(l.prefab)!,
+      ...(l.seat ? { seat: { idle: unpackClip(l.seat.idle), moving: unpackClip(l.seat.moving), movingSpeed: l.seat.movingSpeed } } : {}),
+      speed: l.speed,
+    },
+  ]),
+);
+
+/** The boat, cart or cache a collectible (a deployable or its appearance) stands for, if it is one this page knows. */
+export function deployableOf(collectibleId: number): DeployableDef | null {
+  return deployables.get(collectibleId) ?? null;
 }
 
 const texts = new Map<string, Promise<string>>();

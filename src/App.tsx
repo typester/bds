@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Link2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { loadCatalog, loadPlayer, TYPE, type Catalog, type Collectible, type Player } from "@/game/catalog";
+import { loadCatalog, loadPlayer, type Catalog, type Collectible, type Player } from "@/game/catalog";
 import { dress } from "@/game/dress";
 import { decodeOutfit, encodeOutfit } from "@/game/share";
-import { isMountType, SLOTS, slotOfType, typesOf, wearable } from "@/game/slots";
-import { mountOf } from "@/lib/repo";
+import { deployableKind, lookOf, RIDE_SLOTS, slotOf, SLOTS, type RideKind, type Wearing } from "@/game/slots";
+import { deployableOf, mountOf } from "@/lib/repo";
 import type { Character } from "@/render/character";
 import type { StageMotion, Viewer } from "@/render/viewer";
 import { ItemList } from "@/ui/ItemList";
@@ -15,33 +15,9 @@ import { SlotPicker } from "@/ui/SlotPicker";
 import { Stage } from "@/ui/Stage";
 import { WearingPanel } from "@/ui/WearingPanel";
 
-type Wearing = Map<number, number>;
-
-const SLOT_TYPES = new Set(SLOTS.flatMap(typesOf));
-
-/**
- * One collectible per slot, the first given winning, as the game builds a look. A character's own look never seats it
- * on a mount (`mounts` false): the game draws mounts apart from the character.
- */
-function lookOf(catalog: Catalog, ids: Iterable<number>, mounts = true): Wearing {
-  const look: Wearing = new Map();
-  for (const id of ids) {
-    const c = catalog.collectibles.get(id);
-    if (!c || !SLOT_TYPES.has(c.type) || !wearable(c) || (!mounts && isMountType(c.type))) continue;
-    if (typesOf(slotOfType(c.type)!).some((t) => look.has(t))) continue;
-    look.set(c.type, c.id);
-  }
-  return look;
-}
-
 function starterLook(catalog: Catalog): Wearing {
   const starters = [...catalog.collectibles.values()].filter((c) => c.startingLoadout).sort((a, b) => a.id - b.id);
   return lookOf(catalog, starters.map((c) => c.id), false);
-}
-
-/** The worn collectible of a slot, of whichever of its types. */
-function wornIn(wearing: Wearing | null, types: number[]): number | undefined {
-  return types.map((t) => wearing?.get(t)).find((x) => x !== undefined);
 }
 
 function message(e: unknown): string {
@@ -71,7 +47,7 @@ export function App() {
   const [copied, setCopied] = useState(false);
   const [motion, setMotion] = useState<StageMotion>("idle");
   const [pendingMotion, setPendingMotion] = useState<StageMotion | null>(null);
-  const [mountLoading, setMountLoading] = useState(false);
+  const [rideLoading, setRideLoading] = useState(false);
   const motionRequest = useRef(0);
   const framed = useRef(false);
 
@@ -110,9 +86,9 @@ export function App() {
     let current = true;
     setBusy(true);
     const look = new Map<number, Collectible>();
-    for (const [type, id] of wearing) {
+    for (const id of wearing.values()) {
       const c = catalog.collectibles.get(id);
-      if (c) look.set(type, c);
+      if (c && !deployableKind(c)) look.set(c.type, c);
     }
     dress(stage.character, catalog, look).then(
       () => {
@@ -134,30 +110,39 @@ export function App() {
     };
   }, [stage, catalog, wearing]);
 
-  const mountId = wornIn(wearing, [TYPE.DeployableAppearanceOverride, TYPE.Deployable]);
-  const mounted = mountId !== undefined;
+  const rideKind = RIDE_SLOTS.find((k) => wearing?.has(k)) ?? null;
+  const rideId = rideKind ? wearing?.get(rideKind) : undefined;
+  const cacheId = wearing?.get("cache");
 
   useEffect(() => {
     if (!stage) return;
     let current = true;
-    setMountLoading(true);
-    stage.viewer.setMount(mountId !== undefined ? mountOf(mountId) : null).then(
-      () => current && setMountLoading(false),
+    setRideLoading(true);
+    const def = rideId === undefined ? null : (mountOf(rideId) ?? deployableOf(rideId));
+    stage.viewer.setRide(def).then(
+      () => current && setRideLoading(false),
       (e) => {
         if (!current) return;
-        setError(`The mount could not be loaded: ${message(e)}`);
-        setMountLoading(false);
+        setError(`The ${rideKind ?? "mount"} could not be loaded: ${message(e)}`);
+        setRideLoading(false);
       },
     );
     return () => {
       current = false;
     };
-  }, [stage, mountId]);
+  }, [stage, rideId]);
 
-  // A mount only idles or runs: the stage plays its run for Walk and Fast run, and the buttons say Run.
   useEffect(() => {
-    if (mounted && (motion === "walk" || motion === "fastRun")) setMotion("run");
-  }, [mounted, motion]);
+    if (!stage) return;
+    stage.viewer
+      .setCache(cacheId === undefined ? null : deployableOf(cacheId))
+      .catch((e) => setError(`The cache could not be loaded: ${message(e)}`));
+  }, [stage, cacheId]);
+
+  // Riding, the character only rests or moves: the stage plays the move for Walk and Fast run, and the buttons say so.
+  useEffect(() => {
+    if (rideKind && (motion === "walk" || motion === "fastRun")) setMotion("run");
+  }, [rideKind, motion]);
 
   useEffect(() => {
     if (wearing) history.replaceState(null, "", `#${encodeOutfit(wearing)}`);
@@ -165,19 +150,21 @@ export function App() {
 
   const slot = SLOTS.find((s) => s.key === slotKey) ?? SLOTS[0];
 
+  /** Puts a collectible on its slot; boarding a mount, a boat or a cart leaves the one ridden before. */
   function wear(item: Collectible) {
+    const target = slotOf(item);
+    if (!target) return;
     setWearing((prev) => {
       const next = new Map(prev ?? []);
-      for (const t of typesOf(slotOfType(item.type)!)) next.delete(t);
-      return next.set(item.type, item.id);
+      if (RIDE_SLOTS.includes(target.key as RideKind)) for (const k of RIDE_SLOTS) next.delete(k);
+      return next.set(target.key, item.id);
     });
   }
 
-  /** Empties the slot of that type, of all its types. */
-  function remove(type: number) {
+  function remove(key: string) {
     setWearing((prev) => {
       const next = new Map(prev ?? []);
-      for (const t of typesOf(slotOfType(type)!)) next.delete(t);
+      next.delete(key);
       return next;
     });
   }
@@ -262,13 +249,13 @@ export function App() {
             }}
             onError={(e) => setError(`The character could not be loaded: ${message(e)}`)}
           />
-          {stage && <MotionPicker playing={motion} pending={pendingMotion} mounted={mounted} onSelect={play} />}
+          {stage && <MotionPicker playing={motion} pending={pendingMotion} ride={rideKind} onSelect={play} />}
           {LOOKUP_TEXT[lookup] && (
             <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-black/40 px-2 py-1 text-xs text-muted-foreground">
               {LOOKUP_TEXT[lookup]}
             </span>
           )}
-          {(busy || mountLoading || !catalog) && !error && (
+          {(busy || rideLoading || !catalog) && !error && (
             <span className="pointer-events-none absolute top-3 right-3 rounded-md bg-black/40 px-2 py-1 text-xs text-muted-foreground">
               Loading…
             </span>
@@ -301,7 +288,7 @@ export function App() {
             <ItemList
               catalog={catalog}
               slot={slot}
-              wornId={wornIn(wearing, typesOf(slot))}
+              wornId={wearing?.get(slot.key)}
               owned={player?.owned ?? null}
               onWear={wear}
             />

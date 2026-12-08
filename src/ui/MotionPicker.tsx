@@ -1,3 +1,4 @@
+import type { RideKind } from "@/game/slots";
 import type { StageMotion } from "@/render/viewer";
 
 const MOTIONS: { key: StageMotion; label: string }[] = [
@@ -7,24 +8,25 @@ const MOTIONS: { key: StageMotion; label: string }[] = [
   { key: "fastRun", label: "Fast run" },
 ];
 
-// A mount only idles or runs.
-const MOUNTED: StageMotion[] = ["idle", "run"];
+// Riding, the character only rests or moves: a mount runs, a boat sails, a cart is pulled.
+const MOVING_LABEL: Record<RideKind, string> = { mount: "Run", boat: "Sail", cart: "Pull" };
 
 /** The motions, one row over the stage's bottom-left corner; the one whose clip is on its way pulses. */
 export function MotionPicker({
   playing,
   pending,
-  mounted,
+  ride,
   onSelect,
 }: {
   playing: StageMotion;
   pending: StageMotion | null;
-  mounted: boolean;
+  ride: RideKind | null;
   onSelect: (motion: StageMotion) => void;
 }) {
+  const motions = ride ? [MOTIONS[0], { key: "run" as const, label: MOVING_LABEL[ride] }] : MOTIONS;
   return (
     <div className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] gap-0.5 overflow-x-auto rounded-lg bg-black/45 p-[3px] [scrollbar-width:none]">
-      {MOTIONS.filter((m) => !mounted || MOUNTED.includes(m.key)).map((m) => (
+      {motions.map((m) => (
         <button
           key={m.key}
           type="button"

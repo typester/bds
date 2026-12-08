@@ -17,12 +17,13 @@ describe("clipFileId", () => {
 });
 
 describe("unitScaleOf", () => {
-  it("reads the double after the UnitScaleFactor record's three strings", () => {
+  it("reads the double after the UnitScaleFactor string record's three strings", () => {
     const parts: number[] = [];
     const str = (s: string) => {
       parts.push(0x53, s.length, 0, 0, 0, ...new TextEncoder().encode(s));
     };
-    parts.push(...new TextEncoder().encode("xxUnitScaleFactor"));
+    parts.push(...new TextEncoder().encode("xx"));
+    str("UnitScaleFactor");
     str("double");
     str("Number");
     str("");

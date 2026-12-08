@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../.github";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

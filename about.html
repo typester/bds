@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>About BDS</title>
+    <meta
+      name="description"
+      content="BDS is a dressing simulator for BitCraft Online: try the game's cosmetics on a character before you buy them."
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="flex items-baseline gap-2 border-b border-border bg-panel px-4 py-2.5">
+      <a class="font-semibold tracking-tight" href="/">BDS</a>
+      <span class="text-xs text-muted-foreground">Dressing simulator for BitCraft</span>
+    </header>
+
+    <main class="mx-auto max-w-2xl px-4 pt-8 pb-6">
+      <h1 class="mb-3 text-2xl font-semibold tracking-tight">About BDS</h1>
+      <p class="text-[15px] leading-relaxed">
+        BDS is a dressing simulator for BitCraft Online. Try the game's cosmetics on a character before you buy them,
+        from the store or as deeds on the market: outfits, hats, hair, masks, capes and mounts, drawn with the game's
+        own models, textures and animations.
+      </p>
+
+      <h2 class="mt-7 mb-2 text-base font-semibold">How to use</h2>
+      <ul class="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-muted-foreground">
+        <li>Type a character's name and press Load to start from how they look in the game now.</li>
+        <li>
+          Pick a slot, then a cosmetic to put it on. Premium lists the store's cosmetics, Gone the ones it no longer
+          sells, and Owned what the loaded character already has.
+        </li>
+        <li>
+          Copy link copies a short link to the outfit. It names no character, so anyone who opens it sees the same
+          outfit.
+        </li>
+        <li>Idle, Walk, Run and Fast run play the game's own animations; on a mount, the animal stands or gallops.</li>
+        <li>
+          Zoom with the wheel or a pinch, move the view with a right-drag or two fingers, and double-click or
+          double-tap to see the whole character again.
+        </li>
+      </ul>
+
+      <h2 class="mt-7 mb-2 text-base font-semibold">Where things come from</h2>
+      <ul class="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-muted-foreground">
+        <li>
+          The game's models and textures are loaded by your browser straight from Clockwork Labs' public repository,
+          <a class="text-primary underline-offset-2 hover:underline" href="https://github.com/clockworklabs/BitCraftPublic"
+            >clockworklabs/BitCraftPublic</a
+          >, and kept in your browser for the next visit. BDS hosts none of them.
+        </li>
+        <li>A character's current look is read from the community relays relay.bitcraftsync.app and relay.bitjita.com.</li>
+        <li>
+          BDS is a static page with no backend and no accounts. The name you type goes only to those relays, and a
+          link holds the outfit, never a name.
+        </li>
+      </ul>
+
+      <h2 class="mt-7 mb-2 text-base font-semibold">Limits</h2>
+      <ul class="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-muted-foreground">
+        <li>
+          Some looks are approximations: basic capes show their base colour instead of an empire's, crowns stand
+          still, and the lighting is simpler than the game's.
+        </li>
+        <li>Boats, carts and pets are not here yet.</li>
+        <li>The cosmetics are those of the public repository at one point in time, so the newest may be missing.</li>
+      </ul>
+
+      <h2 class="mt-7 mb-2 text-base font-semibold">Made by</h2>
+      <p class="text-sm leading-relaxed">
+        typester, Expert Hunter of Moonlight, R14. Questions, ideas and bugs:
+        <a class="text-primary underline-offset-2 hover:underline" href="https://github.com/typester/bds/issues">GitHub issues</a>
+        or
+        <a class="text-primary underline-offset-2 hover:underline" href="https://discord.com/users/123243837370925057">Discord</a>.
+      </p>
+    </main>
+
+    <footer class="mx-auto max-w-2xl border-t border-border px-4 pt-4 pb-8 text-xs leading-relaxed text-muted-foreground">
+      <p class="mb-1.5">
+        BDS is a fan-made tool, not affiliated with or endorsed by Clockwork Labs. Based on BitCraft assets by Clockwork
+        Labs, used under the
+        <a
+          class="text-primary underline-offset-2 hover:underline"
+          href="https://github.com/clockworklabs/BitCraftPublic/blob/master/BITCRAFT-COMMUNITY-LICENSE.md"
+          >BitCraft Community License</a
+        >. BitCraft is a trademark of Clockwork Labs, Inc.
+      </p>
+      <p>
+        The code of BDS is MIT-licensed:
+        <a class="text-primary underline-offset-2 hover:underline" href="https://github.com/typester/bds">typester/bds</a>
+        on GitHub.
+      </p>
+    </footer>
+  </body>
+</html>

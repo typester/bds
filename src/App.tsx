@@ -331,7 +331,10 @@ export function App() {
         <a className="underline-offset-2 hover:underline" href="https://github.com/clockworklabs/BitCraftPublic">
           clockworklabs/BitCraftPublic
         </a>
-        . Not affiliated with Clockwork Labs.
+        . Not affiliated with Clockwork Labs.{" "}
+        <a className="underline underline-offset-2" href="/about" target="_blank" rel="noopener">
+          About
+        </a>
       </footer>
     </div>
   );

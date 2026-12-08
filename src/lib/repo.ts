@@ -39,7 +39,7 @@ export interface MountDef {
   springBones: MountSpring[];
 }
 
-export type DeployableKind = "boat" | "cart" | "cache";
+export type DeployableKind = "boat" | "cart" | "cache" | "stand";
 
 /** What a renderer draws: one material GUID per sub-mesh ("" leaves one undrawn), and each sub-mesh's index count. */
 export interface DeployableDraw {
@@ -79,10 +79,12 @@ export interface DeployablePrefab {
     cascades: number;
     falloff: number;
   };
+  /** CartAnimator's and WagonAnimator's settings: node indices and numbers. */
   cart?: Record<string, number>;
+  wagon?: Record<string, number>;
 }
 
-/** A boat, a cart or a cache a collectible stands for, with its prefab. */
+/** A boat, a cart, a cache or a stand a collectible stands for, with its prefab. */
 export interface DeployableDef {
   id: number;
   kind: DeployableKind;
@@ -107,6 +109,8 @@ interface Index {
   dirs: string[];
   addresses: Record<string, string>;
   files: Record<string, string>;
+  /** The textures the game does not repeat: Unity's wrap mode across and up (1 clamp, 2 mirror). */
+  wraps?: Record<string, [number, number]>;
   numbers: Record<string, number[]>;
   mounts: MountDef[];
   deployables: { prefabs: Record<string, DeployablePrefab>; looks: IndexLook[] };
@@ -134,6 +138,11 @@ export function pathOfAddress(address: string): string | null {
 export function pathOfGuid(guid: string): string | null {
   const packed = index.files[guid];
   return packed ? unpack(packed) : null;
+}
+
+/** A texture's wrap mode in the game, across and up (0 repeat, 1 clamp, 2 mirror). */
+export function wrapOfGuid(guid: string): [number, number] {
+  return index.wraps?.[guid] ?? [0, 0];
 }
 
 export const RIG_PATH = unpack(index.base.rig);
@@ -189,7 +198,7 @@ const deployables = new Map<number, DeployableDef>(
   ]),
 );
 
-/** The boat, cart or cache a collectible (a deployable or its appearance) stands for, if it is one this page knows. */
+/** The boat, cart, cache or stand a collectible (a deployable or its appearance) stands for, if this page knows it. */
 export function deployableOf(collectibleId: number): DeployableDef | null {
   return deployables.get(collectibleId) ?? null;
 }

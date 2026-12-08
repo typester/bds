@@ -53,9 +53,10 @@ export interface ClientDeployable {
   vanes: number[];
   sails?: ClientSails;
   cart?: Record<string, number>;
+  wagon?: Record<string, number>;
 }
 
-export type DeployableKind = "boat" | "cart" | "cache";
+export type DeployableKind = "boat" | "cart" | "cache" | "stand";
 
 /** A clip of an FBX, by the local file ID Unity gave it. */
 export interface DeployableClip {
@@ -98,6 +99,8 @@ export interface DeployablePrefab {
   sails?: Omit<ClientSails, "bones"> & { bones: { node: number; bone: string; amplitude: number; timeOffset: number }[] };
   /** CartAnimator's settings: node indices and numbers. */
   cart?: Record<string, number>;
+  /** WagonAnimator's settings: node indices and numbers. */
+  wagon?: Record<string, number>;
 }
 
 export interface DeployableLook {
@@ -121,9 +124,19 @@ const SO = "Assets/_Project/StaticData/ScriptableObjects";
 const FBX_ROOT_GAME_OBJECT = "919132149155446097";
 const FBX_ROOT_TRANSFORM = "-8679921383154817045";
 export const PLAYER_CONTROLLER = "Assets/_Project/StaticAssets/Animations/Character/PlayerCharacterAnimatorController.controller";
-const KINDS: Partial<Record<number, DeployableKind>> = { 0: "cart", 3: "cache", 4: "boat" };
-// CartAnimator's settings that are numbers; the rest name nodes.
-const CART_NUMBERS = new Set(["WheelRadius", "OccupiedPitchOffset", "VacantPitchOffset"]);
+// DeployableType: Cart 0, Mount 1 (the mounts, scripts/mounts.ts), Stall 2, Cache 3, Boat 4.
+const KINDS: Partial<Record<number, DeployableKind>> = { 0: "cart", 2: "stand", 3: "cache", 4: "boat" };
+// CartAnimator's and WagonAnimator's settings that are numbers; the rest name nodes.
+const ANIMATOR_NUMBERS = new Set([
+  "WheelRadius",
+  "OccupiedPitchOffset",
+  "VacantPitchOffset",
+  "FrontWheelRadius",
+  "BackWheelRadius",
+  "OccupiedHandlePitchOffset",
+  "VacantHandlePitchOffset",
+  "MaxHandleOffset",
+]);
 // Materials of the game's build this page does not draw: the mask that keeps the sea out of a hull (the stage has
 // no sea, and the public repository lacks the material).
 const UNDRAWN = new Set(["WaterTransparencyMask"]);
@@ -414,6 +427,17 @@ export function resolvePrefab(
     }
   }
 
+  // A model's own node that an animator moves (the wagon's wheels, body and handles are its FBX's) is drawn as the
+  // prefab's own meshes are: placed by its Unity transform, from the FBX by name, moved to its node's pivot. Turning
+  // the node FBXLoader made would swing it round the file's pivot instead.
+  const promoted = new Set<number>();
+  for (const key of ["cart", "wagon"] as const) {
+    for (const [k, v] of Object.entries(client[key] ?? {})) {
+      if (ANIMATOR_NUMBERS.has(k) || matched[v] || instanceOf[v] < 0) continue;
+      for (let i = v; i >= 0 && !matched[i]; i = client.nodes[i].parent) promoted.add(i);
+    }
+  }
+
   const material = (n: string | null): string => {
     if (!n || UNDRAWN.has(n)) return "";
     const candidates = byName.get(n) ?? [];
@@ -429,11 +453,11 @@ export function resolvePrefab(
   const index = new Map<number, number>();
   const nodes: PartNode[] = [];
   client.nodes.forEach((n, i) => {
-    if (!matched[i]) return;
+    if (!matched[i] && !promoted.has(i)) return;
     index.set(i, nodes.length);
     // The root's own place is the deployable's in the world (one inflatable raft's prefab keeps a stray one).
     const placed = i === 0 ? { p: [0, 0, 0] as Vec3, r: [0, 0, 0, 1] as Quat, s: [1, 1, 1] as Vec3 } : { p: n.p, r: n.r, s: n.s };
-    const fbx = matched[i]!.fbx;
+    const fbx = matched[i]?.fbx;
     const scale = fbx ? importScale(repo, fbx) : 1;
     nodes.push({
       name: n.name,
@@ -447,7 +471,17 @@ export function resolvePrefab(
   for (const r of client.renderers) {
     const node = matched[r.node];
     const draw: Draw = { materials: r.materials.map(material), counts: r.counts };
-    if (node?.fbx) {
+    if (promoted.has(r.node)) {
+      const file = matched[instanceOf[r.node]]!.fbx!;
+      const scale = importScale(repo, file);
+      nodes[index.get(r.node)!].mesh = {
+        file,
+        name: r.mesh ?? client.nodes[r.node].name,
+        ...(scale !== 1 ? { importScale: scale } : {}),
+        ...(r.center ? { center: r.center } : {}),
+      };
+      nodes[index.get(r.node)!].draw = draw;
+    } else if (node?.fbx) {
       // A model of one mesh: Unity puts its renderer on the instance's root.
       const part = nodes[index.get(r.node)!];
       part.draws = { ...part.draws, [r.mesh ?? client.nodes[r.node].name]: draw };
@@ -502,10 +536,12 @@ export function resolvePrefab(
     });
     out.sails = { ...client.sails, bones };
   }
-  if (client.cart) {
-    const cart: Record<string, number> = {};
-    for (const [k, v] of Object.entries(client.cart)) cart[k] = CART_NUMBERS.has(k) ? v : own(v, k)!;
-    out.cart = cart;
+  for (const key of ["cart", "wagon"] as const) {
+    const settings = client[key];
+    if (!settings) continue;
+    const resolved: Record<string, number> = {};
+    for (const [k, v] of Object.entries(settings)) resolved[k] = ANIMATOR_NUMBERS.has(k) ? v : own(v, k)!;
+    out[key] = resolved;
   }
   return out;
 }
@@ -588,7 +624,7 @@ export function resolveDeployables(
     const kind = bases[0].kind;
     const driver = bases[0].animations[0];
     const entry: DeployableLook = { collectible, kind, prefab, speed: Math.min(...bases.map((b) => b.groundSpeed)) };
-    if (kind !== "cache") {
+    if (kind === "boat" || kind === "cart") {
       const seat = driver === undefined ? null : seatClips(repo, driver);
       if (!seat || prefabs[prefab].seat === undefined) {
         problems.push(`${model}: no seat or no clips for the driver's animation ${driver}`);

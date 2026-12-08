@@ -1,8 +1,8 @@
 # BDS
 
 Dressing simulator for BitCraft. Try BitCraft Online's cosmetics on a character in the browser before you buy them:
-outfits, hats, hair, masks, capes, and the appearances of mounts, boats, carts and caches, worn, ridden or sailed
-by your own character the way the game draws it.
+outfits, hats, hair, masks, capes, and every mount, boat, cart, cache and trader stand with their appearances, worn,
+ridden or sailed by your own character the way the game draws it.
 
 Open it at https://bds.typester.dev.
 
@@ -16,10 +16,10 @@ Owned (after a Load) what the character has. Copy link copies a short link to th
 character, so anyone who opens it sees the same outfit.
 
 Idle, Walk, Run and Fast run, in the corner of the view, play the game's own animations, so a cape trails behind a
-running character as it does in the game. The Mount slot seats the character on a horse, a goat or a deer, the plain
-ones and their appearances; on a mount, Idle and Run make the animal stand or gallop. The Boat and Cart slots put it
-at a boat's helm or a cart's handles (Idle and Sail, Idle and Pull), one ride at a time, and the Cache slot sets a
-cache down beside it.
+running character as it does in the game. The Mount slot seats the character on a horse, a goat, a deer, an ox or a
+bird, the plain ones and their appearances; on a mount, Idle and Run make the animal stand or gallop. The Boat and
+Cart slots put it at a boat's helm or the handles of a cart, a wagon or a rickshaw (Idle and Sail, Idle and Pull), one
+ride at a time, and the Cache and Stand slots set a cache and a trader stand down beside it.
 
 On a phone, the character stays on top and only the list scrolls; Wearing shows what is on. A pinch or the mouse
 wheel zooms toward where it points, two fingers or a right-drag move the view, and a double tap or double click goes
@@ -32,9 +32,10 @@ The page reads the game's public tables through the community relays (relay.bitc
 and loads each model and texture at runtime from Clockwork Labs' public repository,
 [clockworklabs/BitCraftPublic](https://github.com/clockworklabs/BitCraftPublic). This repository holds no game
 assets: only code, and an index of the files each cosmetic needs (`src/generated/index.json`). What the public
-mount, boat, cart and cache prefabs leave out (the material of each part, where each part sits, the seats, the goats'
-ear chains, the sails and the carts' wheels) was read from the game's build and is kept in `scripts/mounts-client.json`
-and `scripts/deployables-client.json`, as names of the public repository's files and bones and numbers.
+mount, boat, cart, cache and stand prefabs leave out (the material of each part, where each part sits, the seats, the
+goats' ear chains, the sails, and the wheels and handles of the carts and wagons) was read from the game's build and is
+kept in `scripts/mounts-client.json` and `scripts/deployables-client.json`, as names of the public repository's files
+and bones and numbers.
 On bds.typester.dev, the page counts visits with a self-hosted Umami (no cookies), one per page, without the outfit
 in the link.
 

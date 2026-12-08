@@ -2,8 +2,8 @@ import { deployableOf, mountOf, pathOfAddress } from "@/lib/repo";
 import { TYPE, type Catalog, type Collectible } from "./catalog";
 import { addressOf } from "./dress";
 
-/** What a deployable is to this page: an animal ridden, a boat sailed, a cart pulled or a cache set down. */
-export type DeployableKind = "mount" | "boat" | "cart" | "cache";
+/** What a deployable is to this page: an animal ridden, a boat sailed, a cart pulled, or a cache or a stand set down. */
+export type DeployableKind = "mount" | "boat" | "cart" | "cache" | "stand";
 
 export interface SlotDef {
   key: string;
@@ -38,7 +38,7 @@ export const SLOTS: SlotDef[] = [
   { key: "skin", label: "Skin", type: TYPE.BodyColor, removable: false },
   { key: "face", label: "Face", type: TYPE.FaceAccessory, removable: true },
   { key: "crown", label: "Crown", type: TYPE.Crown, removable: true },
-  ...(["mount", "boat", "cart", "cache"] as const).map((kind) => ({
+  ...(["mount", "boat", "cart", "cache", "stand"] as const).map((kind) => ({
     key: kind,
     label: kind[0].toUpperCase() + kind.slice(1),
     type: TYPE.DeployableAppearanceOverride,
@@ -49,7 +49,7 @@ export const SLOTS: SlotDef[] = [
 ];
 
 /** What a character can be in: the slots of which one at most is worn, as the game seats it in one deployable at a time. */
-export type RideKind = Exclude<DeployableKind, "cache">;
+export type RideKind = Exclude<DeployableKind, "cache" | "stand">;
 export const RIDE_SLOTS: RideKind[] = ["mount", "boat", "cart"];
 
 const DEPLOYABLE_TYPES = new Set<number>([TYPE.Deployable, TYPE.DeployableAppearanceOverride]);

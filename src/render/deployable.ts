@@ -82,6 +82,36 @@ interface Sail {
   timeOffset: number;
 }
 
+/**
+ * The apex angle (degrees) of an isosceles triangle with two sides `side` long and a base `base` long: how far
+ * WagonAnimator turns the handles for a driver that far above or below them (MathUtil in the game).
+ */
+export function apexAngle(side: number, base: number): number {
+  const d = (base * base) / 2 / side;
+  const h = Math.sqrt(Math.max(0, base * base - d * d));
+  return THREE.MathUtils.radToDeg(Math.atan2(h, side - d));
+}
+
+/** A rotation as Unity sets it, `localRotation = Euler(rest x, rest y, z)`, given and returned in three's axes. */
+function withUnityEulerZ(rest: THREE.Quaternion, degrees: number): THREE.Quaternion {
+  const euler = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(rest.x, -rest.y, -rest.z, rest.w), "YXZ");
+  euler.z = THREE.MathUtils.degToRad(degrees);
+  const q = new THREE.Quaternion().setFromEuler(euler);
+  return q.set(q.x, -q.y, -q.z, q.w);
+}
+
+/** WagonAnimator on flat ground: the handles turned as when a driver holds them, four wheels rolling. */
+interface WagonRig {
+  handles: THREE.Object3D;
+  handlesRest: THREE.Quaternion;
+  handleAngle: number;
+  slot: THREE.Object3D;
+  slotY: number;
+  wheels: { wheel: THREE.Object3D; radius: number; turned: number }[];
+  ikInHandles: THREE.Vector3[];
+  hands: THREE.Object3D[];
+}
+
 /** CartAnimator on flat ground: the body pitched as when a driver holds the handles, the wheels rolling. */
 interface CartRig {
   body: THREE.Object3D;
@@ -98,7 +128,7 @@ interface CartRig {
   turned: number;
 }
 
-/** A boat, a cart or a cache, built as its prefab places its parts. */
+/** A boat, a cart, a cache or a stand, built as its prefab places its parts. */
 export class Deployable {
   readonly root = new THREE.Group();
   readonly def: DeployableDef;
@@ -109,6 +139,7 @@ export class Deployable {
   private rocking: { idle: THREE.AnimationAction; sail: THREE.AnimationAction } | null = null;
   private readonly sails: Sail[] = [];
   private cart: CartRig | null = null;
+  private wagon: WagonRig | null = null;
   private moving = false;
   private sailing = 0;
   private time = 0;
@@ -162,6 +193,7 @@ export class Deployable {
       this.sails.push({ bone, origin: bone.position.clone(), amplitude: s.amplitude, timeOffset: s.timeOffset });
     }
     if (prefab.cart) this.cart = this.rigCart(prefab.cart);
+    if (prefab.wagon) this.wagon = this.rigWagon(prefab.wagon);
     this.mixers.forEach((m) => m.update(0));
     this.update(0);
   }
@@ -275,6 +307,37 @@ export class Deployable {
     };
   }
 
+  private rigWagon(n: Record<string, number>): WagonRig {
+    const o = (key: string) => this.objects[n[key]];
+    this.root.updateMatrixWorld(true);
+    const local = (obj: THREE.Object3D) => this.root.worldToLocal(obj.getWorldPosition(new THREE.Vector3()));
+    const handles = o("HandlesMesh");
+    const slot = o("DriverSlotTransform");
+    // Flat ground: the driver's slot stands as high above it as it is above the deployable's root, within the limit.
+    const driver = THREE.MathUtils.clamp(local(slot).y, -n.MaxHandleOffset, n.MaxHandleOffset);
+    const axle = local(o("FrontLeftWheelCenter")).add(local(o("FrontRightWheelCenter"))).multiplyScalar(0.5);
+    const handleCenter = local(o("LeftHandle")).add(local(o("RightHandle"))).multiplyScalar(0.5).setY(axle.y);
+    const root = o("WagonRoot");
+    const rootZ = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(root.quaternion.x, -root.quaternion.y, -root.quaternion.z, root.quaternion.w), "YXZ").z;
+    const pitch = apexAngle(handleCenter.distanceTo(axle), Math.abs(driver)) * Math.sign(driver);
+    const hands = [o("LeftHandleIKTarget"), o("RightHandleIKTarget")];
+    return {
+      handles,
+      handlesRest: handles.quaternion.clone(),
+      handleAngle: pitch + n.OccupiedHandlePitchOffset - THREE.MathUtils.radToDeg(rootZ),
+      slot,
+      slotY: slot.position.y - driver,
+      wheels: [
+        { wheel: o("FrontLeftWheel"), radius: n.FrontWheelRadius, turned: 0 },
+        { wheel: o("FrontRightWheel"), radius: n.FrontWheelRadius, turned: 0 },
+        { wheel: o("BackLeftWheel"), radius: n.BackWheelRadius, turned: 0 },
+        { wheel: o("BackRightWheel"), radius: n.BackWheelRadius, turned: 0 },
+      ],
+      ikInHandles: hands.map((t) => handles.worldToLocal(t.getWorldPosition(new THREE.Vector3()))),
+      hands,
+    };
+  }
+
   setMoving(moving: boolean) {
     this.moving = moving;
   }
@@ -290,6 +353,7 @@ export class Deployable {
     }
     for (const m of this.mixers) m.update(dt);
     if (this.cart) this.updateCart(dt);
+    if (this.wagon) this.updateWagon(dt);
     this.root.updateMatrixWorld(true);
     this.updateSails();
     this.updateVanes();
@@ -337,23 +401,30 @@ export class Deployable {
   private updateCart(dt: number) {
     const c = this.cart!;
     c.body.position.copy(c.bodyRest.position);
-    c.body.quaternion.copy(c.bodyRest.quaternion);
-    // The body's local Z angle becomes the pitch for a held cart (Unity's Euler angles, X mirrored).
-    const unity = new THREE.Quaternion(c.bodyRest.quaternion.x, -c.bodyRest.quaternion.y, -c.bodyRest.quaternion.z, c.bodyRest.quaternion.w);
-    const euler = new THREE.Euler().setFromQuaternion(unity, "YXZ");
-    euler.z = THREE.MathUtils.degToRad(c.pitch);
-    const pitched = new THREE.Quaternion().setFromEuler(euler);
-    c.body.quaternion.set(pitched.x, -pitched.y, -pitched.z, pitched.w);
+    // The body's local Z angle becomes the pitch for a held cart.
+    c.body.quaternion.copy(withUnityEulerZ(c.bodyRest.quaternion, c.pitch));
     this.root.updateMatrixWorld(true);
     // The axle stays on the wheels.
     const axle = c.body.localToWorld(c.axleInBody.clone());
     const parentScale = c.body.parent!.getWorldScale(new THREE.Vector3());
     c.body.position.y += (c.axleRest.y - axle.y) / parentScale.y;
     c.slot.position.y = c.slotY;
-    if (this.moving) c.turned += ((this.def.speed * dt) / (2 * Math.PI * c.radius)) * 2 * Math.PI;
+    if (this.moving) c.turned += (this.def.speed * dt) / c.radius;
     for (const wheel of c.wheels) wheel.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -c.turned);
     this.root.updateMatrixWorld(true);
     c.hands.forEach((hand, i) => hand.position.copy(hand.parent!.worldToLocal(c.body.localToWorld(c.handles[i].clone()))));
+  }
+
+  private updateWagon(dt: number) {
+    const w = this.wagon!;
+    w.handles.quaternion.copy(withUnityEulerZ(w.handlesRest, w.handleAngle));
+    w.slot.position.y = w.slotY;
+    for (const wheel of w.wheels) {
+      if (this.moving) wheel.turned += (this.def.speed * dt) / wheel.radius;
+      wheel.wheel.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -wheel.turned);
+    }
+    this.root.updateMatrixWorld(true);
+    w.hands.forEach((hand, i) => hand.position.copy(hand.parent!.worldToLocal(w.handles.localToWorld(w.ikInHandles[i].clone()))));
   }
 
   /** Where the driver sits and how it is turned: the stage's frame. */
@@ -363,10 +434,11 @@ export class Deployable {
     seat.getWorldQuaternion(quaternion);
   }
 
-  /** Where a cart's driver holds the handles, left and right, in the stage's frame. */
+  /** Where a cart's or a wagon's driver holds the handles, left and right, in the stage's frame. */
   handTargets(): [THREE.Vector3, THREE.Vector3] | null {
-    if (!this.cart) return null;
-    const [l, r] = this.cart.hands;
+    const rig = this.cart ?? this.wagon;
+    if (!rig) return null;
+    const [l, r] = rig.hands;
     return [l.getWorldPosition(new THREE.Vector3()), r.getWorldPosition(new THREE.Vector3())];
   }
 

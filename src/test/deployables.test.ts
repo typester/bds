@@ -8,7 +8,7 @@ import { lookOf, slotOf } from "@/game/slots";
 import { decodePsd } from "@/lib/psd";
 import { evaluate, parseClip, toAnimationClip } from "@/lib/unityClip";
 import { parseUnityMesh } from "@/lib/unityMesh";
-import { subMeshOrder } from "@/render/deployable";
+import { apexAngle, subMeshOrder } from "@/render/deployable";
 import { axisTurnOf } from "@/render/fbx";
 import { PLAYER_CONTROLLER, resolvePrefab, seatClips, slotAnimations, type ClientDeployable } from "../../scripts/deployables";
 
@@ -390,6 +390,14 @@ describe("parseUnityMesh", () => {
   });
 });
 
+describe("apexAngle", () => {
+  it("gives the angle between an isosceles triangle's equal sides, as the game's MathUtil does", () => {
+    expect(apexAngle(1, 1)).toBeCloseTo(60);
+    expect(apexAngle(2, 0)).toBe(0);
+    expect(apexAngle(1, Math.SQRT2)).toBeCloseTo(90);
+  });
+});
+
 describe("decodePsd", () => {
   it("reads the merged image of an RGB file in PackBits, as RGBA rows from the top", () => {
     const bytes: number[] = [];
@@ -457,21 +465,34 @@ describe("lookOf", () => {
     itemDeedId: 0,
     startingLoadout: false,
   });
-  // Collectibles of the index: Equous (I), the Navy Clipper appearance, Cart (I) and Personal Cache (I).
+  // Collectibles of the index: Equous (I), the Navy Clipper appearance, Cart (I), Personal Cache (I), the Trader Stand,
+  // Wagon (I) and the Rideable Ox.
   const horse = collectible(2106909126, TYPE.Deployable);
   const clipper = collectible(2146656655, TYPE.DeployableAppearanceOverride);
   const cart = collectible(128, TYPE.Deployable);
   const cache = collectible(790337329, TYPE.Deployable);
-  const catalog = { collectibles: new Map([horse, clipper, cart, cache].map((c) => [c.id, c])) };
+  const stand = collectible(139, TYPE.Deployable);
+  const wagon = collectible(129, TYPE.Deployable);
+  const ox = collectible(1289105478, TYPE.Deployable);
+  const catalog = { collectibles: new Map([horse, clipper, cart, cache, stand, wagon, ox].map((c) => [c.id, c])) };
 
   it("puts each deployable in its kind's slot", () => {
-    expect([horse, clipper, cart, cache].map((c) => slotOf(c)?.key)).toEqual(["mount", "boat", "cart", "cache"]);
+    expect([horse, clipper, cart, cache, stand, wagon, ox].map((c) => slotOf(c)?.key)).toEqual([
+      "mount",
+      "boat",
+      "cart",
+      "cache",
+      "stand",
+      "cart",
+      "mount",
+    ]);
   });
 
-  it("seats the character in one deployable at most, and sets a cache down beside any", () => {
-    expect([...lookOf(catalog, [horse.id, clipper.id, cache.id])]).toEqual([
+  it("seats the character in one deployable at most, and sets a cache and a stand down beside any", () => {
+    expect([...lookOf(catalog, [horse.id, clipper.id, cache.id, stand.id])]).toEqual([
       ["mount", horse.id],
       ["cache", cache.id],
+      ["stand", stand.id],
     ]);
     expect([...lookOf(catalog, [clipper.id, cart.id])]).toEqual([["boat", clipper.id]]);
   });

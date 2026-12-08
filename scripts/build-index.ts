@@ -29,8 +29,8 @@ const SPARSE = [
   "/Assets/_Project/StaticData/ScriptableObjects/DeployableAppearanceOverride/*.asset",
   "/Assets/_Project/StaticAssets/_AddressedAssets/Prefabs/Vehicles/*.prefab",
   "/Assets/_Project/StaticAssets/FBXs/Mounts/**/*.controller",
-  // The boats', carts' and caches' materials, the prefabs nested in them, and the controllers of the boats, the player
-  // (its seats) and Svim.
+  // The boats', carts', caches' and the stand's materials, the prefabs nested in them, and the controllers of the
+  // boats, the player (its seats) and Svim.
   "/Assets/_Project/StaticAssets/InProgress/**/*.mat",
   "/Assets/_Project/StaticAssets/VFXs/Wind/*.mat",
   "/Assets/_Project/StaticAssets/VFXs/Wind/*.prefab",
@@ -42,6 +42,11 @@ const SPARSE = [
   "/Assets/_Project/StaticAssets/InProgress/Uncharted/Prefabs/TreasureChest.prefab",
   "/Assets/_Project/StaticAssets/_AddressedAssets/Prefabs/NPCs/Travelers/Svim.prefab",
   "/Assets/_Project/StaticAssets/_AddressedAssets/Prefabs/Buildings/Tier4/Building/T4_Building_Chest.prefab",
+  "/Assets/_Project/StaticAssets/_AddressedAssets/Prefabs/Buildings/Tier1/Building/MarketCounter.prefab",
+  "/Assets/_Project/StaticAssets/InProgress/Settlement_assets/Prefabs/Cart_Large.prefab",
+  "/Assets/_Project/StaticAssets/InProgress/Vehicles/Prefabs/Rickshaw.prefab",
+  "/Assets/_Project/StaticAssets/Prefabs/Equipment/boat_small.prefab",
+  "/Assets/_Project/StaticAssets/Prefabs/Equipment/boat_canoe.prefab",
   "/Assets/_Project/StaticAssets/Animations/Character/PlayerCharacterAnimatorController.controller",
   "/Assets/_Project/StaticAssets/Animations/Travelers/Svim/*.controller",
 ];
@@ -100,13 +105,22 @@ function guidsIn(text: string): string[] {
 // (the boats', carts' and caches', and the crowns') also reads its cel ramps and its emission map.
 const LIVE_TEXTURES = ["MainTex", "Mask_R_Emission", "Texture2D_4e230a29ff8a4480b312afa2ee6020df", "_BaseMap", "_BaseTexture"];
 const SURFACE_TEXTURES = [...LIVE_TEXTURES, "_CelStepTexture", "_CelCurveTexture", "_EmissionMap"];
+// The older lit graphs (bitcraft_Material_01 and _02: the Fisher's and the Cheater's Boat) name their texture so.
+const LEGACY_TEXTURES = [...LIVE_TEXTURES, "Texture2D_A163A804"];
 const CEL_SHADER = "28b5b31d78faf8a48bcf07d21897eff3";
 const SURFACE_SHADER = "a98eec4f16d7c45fbbe7584b82968acf";
+const LEGACY_SHADERS = ["5b8a7e2214f208f4fbd6ab08256f3124", "1c73a605074142b48b80d1d92b0d797b"];
 
 function materialReferences(text: string): string[] {
   const refs: string[] = [];
   const shader = (guid: string) => new RegExp(`m_Shader: \\{[^}]*guid: ${guid}`).test(text);
-  const live = shader(CEL_SHADER) ? LIVE_TEXTURES.slice(0, 3) : shader(SURFACE_SHADER) ? SURFACE_TEXTURES : LIVE_TEXTURES;
+  const live = shader(CEL_SHADER)
+    ? LIVE_TEXTURES.slice(0, 3)
+    : shader(SURFACE_SHADER)
+      ? SURFACE_TEXTURES
+      : LEGACY_SHADERS.some(shader)
+        ? LEGACY_TEXTURES
+        : LIVE_TEXTURES;
   for (const name of live) {
     const m = new RegExp(`- ${name}:\\n\\s+m_Texture: \\{[^}]*guid: ([0-9a-f]{32})`).exec(text);
     if (m) refs.push(m[1]);
@@ -231,6 +245,15 @@ function main() {
   const sorted = <T>(entries: [string, T][]) => entries.sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const addresses = Object.fromEntries(sorted([...roots].map(([a, p]) => [a, pack(p)])));
   const files = Object.fromEntries(sorted([...keep].map(([g, p]) => [g, pack(p)])));
+  // The few textures the game does not repeat (the Fisher's sail lays one pattern on it, clamped): their wrap modes.
+  const wraps: Record<string, [number, number]> = {};
+  for (const [g, p] of keep) {
+    if (!/\.(png|tga|psd|jpe?g|tiff?|exr)$/i.test(p)) continue;
+    const meta = read(`${p}.meta`);
+    const wrap = (axis: string) => Math.max(0, Number(new RegExp(`\\n\\s+wrap${axis}: (-?\\d+)`).exec(meta)?.[1] ?? 0));
+    const [u, v] = [wrap("U"), wrap("V")];
+    if (u || v) wraps[g] = [u, v];
+  }
   const base = { rig: pack(RIG), ...Object.fromEntries(Object.entries(MOTIONS).map(([m, p]) => [m, pack(p)])) };
   const mountEntries = mounts.map((m) => ({
     id: m.collectible,
@@ -268,7 +291,7 @@ function main() {
         : {}),
     })),
   };
-  const index = { ref: commit, base, dirs, addresses, files, numbers, mounts: mountEntries, deployables: deployableEntries };
+  const index = { ref: commit, base, dirs, addresses, files, wraps, numbers, mounts: mountEntries, deployables: deployableEntries };
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(index) + "\n");
 

@@ -113,6 +113,7 @@ export function App() {
   const rideKind = RIDE_SLOTS.find((k) => wearing?.has(k)) ?? null;
   const rideId = rideKind ? wearing?.get(rideKind) : undefined;
   const cacheId = wearing?.get("cache");
+  const standId = wearing?.get("stand");
 
   useEffect(() => {
     if (!stage) return;
@@ -135,9 +136,16 @@ export function App() {
   useEffect(() => {
     if (!stage) return;
     stage.viewer
-      .setCache(cacheId === undefined ? null : deployableOf(cacheId))
+      .setBeside("cache", cacheId === undefined ? null : deployableOf(cacheId))
       .catch((e) => setError(`The cache could not be loaded: ${message(e)}`));
   }, [stage, cacheId]);
+
+  useEffect(() => {
+    if (!stage) return;
+    stage.viewer
+      .setBeside("stand", standId === undefined ? null : deployableOf(standId))
+      .catch((e) => setError(`The stand could not be loaded: ${message(e)}`));
+  }, [stage, standId]);
 
   // Riding, the character only rests or moves: the stage plays the move for Walk and Fast run, and the buttons say so.
   useEffect(() => {

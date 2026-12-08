@@ -56,6 +56,13 @@ describe("outfit links", () => {
     expect(decodeOutfit(both, numbersOf)).toEqual([302, 401]);
   });
 
+  it("writes the Stand slot last, after the Cache slot", () => {
+    const stand = encodeOutfit(new Map([["cache", 401], ["stand", 402]]), numbersOf);
+    expect(stand.length).toBe(1 + 2 * 20);
+    expect(parseInt(stand.slice(-2), 36)).toBe(SHARED_HALF + 2);
+    expect(decodeOutfit(stand, numbersOf)).toEqual([401, 402]);
+  });
+
   it("reads a link from before the Mount slot, and one from before the Boat slot, as they were", () => {
     expect(new Set(decodeOutfit("1031e0000000000010000000002", numbersOf))).toEqual(new Set([13, 1049, 7, 6]));
     expect(decodeOutfit(`1${"00".repeat(15)}02`, numbersOf)).toEqual([302]);

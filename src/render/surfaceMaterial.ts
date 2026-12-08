@@ -8,13 +8,23 @@ import { createMaterial, loadMaterialDef, loadTexture, num, srgb } from "./mater
 // Stylized Grass, paid packages the public repository replaces with stand-ins (Shaders/Fallback); these are ports of
 // those stand-ins: a base colour and texture shaded in cel steps, and the grass's ambient sway for the flags. The
 // stand-in's height gradient is left out: it measures height in the world, where everything above 0.3 m takes the
-// gradient's grey, which the game's own pictures of the boats do not show.
+// gradient's grey, which the game's own pictures of the boats do not show. Its specular is drawn as a small hard spot
+// around the half vector, the size setting its spread, as the inflatable raft's icon shows it: the stand-in's reading
+// covers most of the lit side at the sizes these materials use (0.35 and 0.5).
 
 const SHADER_SURFACE = "a98eec4f16d7c45fbbe7584b82968acf";
 const SHADER_GRASS = "0445f9e33b91b4ef0861836d54d1a9da";
 const SHADER_CEL = "28b5b31d78faf8a48bcf07d21897eff3";
 const SHADER_CEL_DOUBLE = "b6946df7278f41e499ab355a01e9a48f";
 const SHADER_URP_LIT = "933532a4fcc9baf4fa0491de14d08ed7";
+// The older lit graphs, which the Fisher's and the Cheater's Boat still use, lit as URP Lit lights them:
+// bitcraft_Material_01 tints the base texture; Bitcraft_Material_02 (the Fisher's sail) lays the texture, tinted, over
+// the base tint through an "Overlay" subgraph the public repository lacks, read here as the texture's opaque part
+// covering the tint (the sail's texture is white diamonds on transparent black, which the game's icon shows red).
+const SHADER_LEGACY = "5b8a7e2214f208f4fbd6ab08256f3124";
+const SHADER_LEGACY_OVERLAY = "1c73a605074142b48b80d1d92b0d797b";
+// Their light from the sky, which URP takes from the scene's ambient probe.
+const LEGACY_AMBIENT = 0.45;
 
 // The flags' light from the sky, which the grass stand-in takes from the scene's ambient probe.
 const GRASS_AMBIENT = 0.35;
@@ -124,9 +134,11 @@ void main() {
 
   vec3 V = normalize(cameraPosition - vWorldPos);
   if (specular) {
-    float ndoth = clamp(dot(N, normalize(L + V)), 0.0, 1.0);
-    float threshold = 1.0 - specularSize;
-    color += specularColor * smoothstep(threshold - specularEdgeSmoothness * 0.5, threshold + 0.0001, ndoth) * step(0.0, ndotl);
+    float ndoth = dot(N, normalize(L + V)) * 0.5 + 0.5;
+    float spread = 1.0 - specularSize;
+    float spot = pow(max(ndoth, 0.0), 100.0 * spread * spread);
+    float edge = specularEdgeSmoothness * 0.1;
+    color = mix(color, specularColor, smoothstep(0.5 - edge, 0.5 + edge, spot) * step(0.0, ndotl));
   }
   if (rim) {
     float r = 1.0 - clamp(dot(V, N), 0.0, 1.0);
@@ -224,6 +236,32 @@ void main() {
   float translucency = clamp(dot(-V, L), 0.0, 1.0) * translucencyDirect * vMask;
   vec3 color = albedo * (lightColor * (ndotl + translucency) + ambient);
   gl_FragColor = vec4(color, 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+const legacyFragment = /* glsl */ `
+uniform sampler2D baseMap;
+uniform bool hasBaseMap;
+uniform vec3 tint;
+uniform float strength;
+uniform bool overlay;
+uniform vec4 textureTint;
+uniform float ambient;
+uniform vec3 lightDirection;
+uniform vec3 lightColor;
+varying vec2 vUv;
+varying vec3 vWorldNormal;
+varying vec3 vWorldPos;
+
+void main() {
+  vec4 tex = hasBaseMap ? texture2D(baseMap, vUv) : vec4(1.0);
+  // Material_01 remaps the texture from 1 - strength to 1 and multiplies the tint by it.
+  vec3 albedo = overlay ? mix(tint, textureTint.rgb * tex.rgb, tex.a * textureTint.a) : tint * mix(vec3(1.0), tex.rgb, strength);
+  vec3 N = normalize(vWorldNormal);
+  if (!gl_FrontFacing) N = -N;
+  float ndl = max(dot(N, normalize(lightDirection)), 0.0);
+  gl_FragColor = vec4(albedo * lightColor * (ambient + (1.0 - ambient) * ndl), 1.0);
   #include <colorspace_fragment>
 }
 `;
@@ -341,6 +379,29 @@ async function surfaceMaterial(file: MaterialFile, shared: SharedUniforms): Prom
   });
 }
 
+async function legacyMaterial(file: MaterialFile): Promise<THREE.Material> {
+  const base = file.textures.get("Texture2D_A163A804");
+  const baseMap = await loadTexture(base?.guid);
+  const tiling = file.colors.get("Vector2_E472CA9E");
+  return new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader: legacyFragment,
+    side: sideOf(file.floats.get("_Cull") ?? 2),
+    uniforms: {
+      baseMap: { value: baseMap },
+      hasBaseMap: { value: baseMap !== null },
+      baseMapST: { value: new THREE.Vector4(num(tiling?.r, 1), num(tiling?.g, 1), 0, 0) },
+      tint: { value: color(file, "Color_5EA3F93E", [1, 1, 1]) },
+      strength: { value: file.floats.get("Vector1_5E129810") ?? 1 },
+      overlay: { value: file.shader === SHADER_LEGACY_OVERLAY },
+      textureTint: { value: new THREE.Vector4(...color(file, "Color_B25B81DA", [1, 1, 1]).toArray(), alphaOf(file, "Color_B25B81DA")) },
+      ambient: { value: LEGACY_AMBIENT },
+      lightDirection: light.direction,
+      lightColor: light.color,
+    },
+  });
+}
+
 async function grassMaterial(file: MaterialFile, shared: SharedUniforms, vertexColors: boolean): Promise<THREE.Material> {
   const f = (name: string, fallback: number) => file.floats.get(name) ?? fallback;
   const base = file.textures.get("_BaseMap");
@@ -409,6 +470,7 @@ export class DeployableMaterials {
     if (!file) return new THREE.MeshBasicMaterial({ color: 0x888888 });
     if (file.shader === SHADER_SURFACE) return surfaceMaterial(file, this.shared);
     if (file.shader === SHADER_GRASS) return grassMaterial(file, this.shared, vertexColors);
+    if (file.shader === SHADER_LEGACY || file.shader === SHADER_LEGACY_OVERLAY) return legacyMaterial(file);
     if ([SHADER_CEL, SHADER_CEL_DOUBLE, SHADER_URP_LIT].includes(file.shader)) return createMaterial(await loadMaterialDef(guid));
     const c = file.colors.get("_BaseColor") ?? file.colors.get("_Color") ?? file.colors.get("Color_e630a502463e4889abd7c43f48959a85");
     return new THREE.MeshBasicMaterial({ color: srgb(c, [0, 0, 0]) });

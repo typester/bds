@@ -1,4 +1,129 @@
 {
+ "Canoe.prefab": {
+  "animators": [],
+  "nodes": [
+   {
+    "name": "Canoe",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": -1,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "Slots",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": 0,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     2.94378,
+     2.94378,
+     2.94378
+    ]
+   },
+   {
+    "name": "Slot1",
+    "p": [
+     -0.039,
+     0.16,
+     -0.63
+    ],
+    "parent": 1,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "boat_canoe",
+    "p": [
+     0.0,
+     -2.28,
+     0.0
+    ],
+    "parent": 0,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "bitcraft_canoe",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": 3,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     0.5,
+     0.75,
+     0.5
+    ]
+   }
+  ],
+  "renderers": [
+   {
+    "center": [
+     -0.0,
+     3.262458,
+     0.56528
+    ],
+    "counts": [
+     2121
+    ],
+    "materials": [
+     "wood_plank"
+    ],
+    "mesh": "bitcraft_boat",
+    "node": 4,
+    "skinned": false
+   }
+  ],
+  "seat": 2,
+  "vanes": []
+ },
  "CargoShip.prefab": {
   "animators": [
    {
@@ -5487,6 +5612,635 @@
   "seat": null,
   "vanes": []
  },
+ "LargeCart.prefab": {
+  "animators": [],
+  "nodes": [
+   {
+    "name": "LargeCart",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": -1,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "Cart_Large",
+    "p": [
+     -0.108,
+     0.1,
+     1.62
+    ],
+    "parent": 0,
+    "r": [
+     0.002715,
+     0.707102,
+     0.002715,
+     0.707102
+    ],
+    "s": [
+     0.896599,
+     0.931727,
+     0.931727
+    ]
+   },
+   {
+    "name": "cart_body",
+    "p": [
+     5.956228,
+     4.653192,
+     -0.002606
+    ],
+    "parent": 1,
+    "r": [
+     0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.115326,
+     1.073275,
+     1.073275
+    ]
+   },
+   {
+    "name": "cart_handle",
+    "p": [
+     1.800911,
+     2.674701,
+     0.076346
+    ],
+    "parent": 1,
+    "r": [
+     0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.115326,
+     1.073275,
+     1.073275
+    ]
+   },
+   {
+    "name": "wheel_L",
+    "p": [
+     9.301984,
+     3.563631,
+     6.06
+    ],
+    "parent": 1,
+    "r": [
+     0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "wheel_L1",
+    "p": [
+     1.800909,
+     2.674697,
+     5.304499
+    ],
+    "parent": 1,
+    "r": [
+     0.0,
+     0.0,
+     0.585488,
+     0.810681
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "wheel_R",
+    "p": [
+     1.800908,
+     2.674701,
+     -5.083508
+    ],
+    "parent": 1,
+    "r": [
+     0.0,
+     0.0,
+     -0.742867,
+     0.669439
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "wheel_R1",
+    "p": [
+     9.301984,
+     3.563636,
+     -6.05
+    ],
+    "parent": 1,
+    "r": [
+     0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "Slots",
+    "p": [
+     -0.108,
+     0.0,
+     6.0
+    ],
+    "parent": 0,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "Slot1",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": 8,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "IK",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": 0,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "wheel_FR_Center",
+    "p": [
+     4.103,
+     2.585,
+     0.02
+    ],
+    "parent": 10,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "wheel_FL_Center",
+    "p": [
+     -4.103,
+     2.585,
+     0.02
+    ],
+    "parent": 10,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "wheel_BL_Center",
+    "p": [
+     -4.758,
+     3.48,
+     -6.7
+    ],
+    "parent": 10,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "wheel_BR_Center",
+    "p": [
+     4.582,
+     3.48,
+     -6.7
+    ],
+    "parent": 10,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "handle_L",
+    "p": [
+     -2.2,
+     2.85,
+     6.5
+    ],
+    "parent": 10,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "handle_L_IK_Target",
+    "p": [
+     -0.05,
+     0.4,
+     0.0
+    ],
+    "parent": 15,
+    "r": [
+     0.612372,
+     -0.353553,
+     -0.664463,
+     -0.241845
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "handle_R",
+    "p": [
+     1.78,
+     2.53,
+     6.5
+    ],
+    "parent": 10,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "handle_R_IK_Target",
+    "p": [
+     0.05,
+     0.4,
+     0.0
+    ],
+    "parent": 17,
+    "r": [
+     0.612372,
+     0.353553,
+     0.664463,
+     -0.241845
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  ],
+  "renderers": [
+   {
+    "center": [
+     0.093224,
+     0.0,
+     0.0
+    ],
+    "counts": [
+     22644
+    ],
+    "materials": [
+     "Settlement_wood_stone_a"
+    ],
+    "mesh": "cart_body",
+    "node": 2,
+    "skinned": false
+   },
+   {
+    "center": [
+     -3.460235,
+     -0.162764,
+     0.025975
+    ],
+    "counts": [
+     4512
+    ],
+    "materials": [
+     "Settlement_wood_stone_a"
+    ],
+    "mesh": "cart_handle",
+    "node": 3,
+    "skinned": false
+   },
+   {
+    "center": [
+     0.000302,
+     -0.01187,
+     -1.944962
+    ],
+    "counts": [
+     7026
+    ],
+    "materials": [
+     "Settlement_wood_stone_a"
+    ],
+    "mesh": "wheel_L",
+    "node": 4,
+    "skinned": false
+   },
+   {
+    "center": [
+     0.000215,
+     -0.008853,
+     -1.467138
+    ],
+    "counts": [
+     7026
+    ],
+    "materials": [
+     "Settlement_wood_stone_a"
+    ],
+    "mesh": "wheel_L1",
+    "node": 5,
+    "skinned": false
+   },
+   {
+    "center": [
+     0.002557,
+     0.009161,
+     1.467139
+    ],
+    "counts": [
+     7026
+    ],
+    "materials": [
+     "Settlement_wood_stone_a"
+    ],
+    "mesh": "wheel_R",
+    "node": 6,
+    "skinned": false
+   },
+   {
+    "center": [
+     -2.5e-05,
+     -0.007022,
+     1.944964
+    ],
+    "counts": [
+     7026
+    ],
+    "materials": [
+     "Settlement_wood_stone_a"
+    ],
+    "mesh": "wheel_R1",
+    "node": 7,
+    "skinned": false
+   }
+  ],
+  "seat": 9,
+  "vanes": [],
+  "wagon": {
+   "BackLeftWheel": 7,
+   "BackLeftWheelCenter": 13,
+   "BackRightWheel": 4,
+   "BackRightWheelCenter": 14,
+   "BackWheelRadius": 3.48,
+   "DriverSlotTransform": 9,
+   "FrontLeftWheel": 6,
+   "FrontLeftWheelCenter": 12,
+   "FrontRightWheel": 5,
+   "FrontRightWheelCenter": 11,
+   "FrontWheelRadius": 2.585,
+   "HandlesMesh": 3,
+   "LeftHandle": 15,
+   "LeftHandleIKTarget": 16,
+   "MaxHandleOffset": 0.15,
+   "OccupiedHandlePitchOffset": -9.0,
+   "RightHandle": 17,
+   "RightHandleIKTarget": 18,
+   "VacantHandlePitchOffset": 18.0,
+   "WagonBody": 2,
+   "WagonRoot": 1
+  }
+ },
+ "PersonalCache.prefab": {
+  "animators": [],
+  "nodes": [
+   {
+    "name": "PersonalCache",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": -1,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "T1_DeployableChest",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": 0,
+    "r": [
+     0.0,
+     0.707107,
+     0.707107,
+     0.0
+    ],
+    "s": [
+     2.66,
+     2.66,
+     2.66
+    ]
+   },
+   {
+    "name": "T1_DeployableChest_Base",
+    "p": [
+     0.0,
+     -0.06,
+     0.0
+    ],
+    "parent": 1,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "T1_DeployableChest_Lid",
+    "p": [
+     -0.488342,
+     -0.71,
+     0.649261
+    ],
+    "parent": 1,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  ],
+  "renderers": [
+   {
+    "center": [
+     -0.042148,
+     0.0,
+     0.324785
+    ],
+    "counts": [
+     6231
+    ],
+    "materials": [
+     "DeployableCaches"
+    ],
+    "mesh": "T1_DeployableChest_Base",
+    "node": 2,
+    "skinned": false
+   },
+   {
+    "center": [
+     0.489275,
+     0.653107,
+     0.047143
+    ],
+    "counts": [
+     1110
+    ],
+    "materials": [
+     "DeployableCaches"
+    ],
+    "mesh": "T1_DeployableChest_Lid",
+    "node": 3,
+    "skinned": false
+   }
+  ],
+  "seat": null,
+  "vanes": []
+ },
  "PiratesChest.prefab": {
   "animators": [],
   "nodes": [
@@ -8249,6 +9003,279 @@
   "seat": 8,
   "vanes": []
  },
+ "Rickshaw.prefab": {
+  "animators": [],
+  "nodes": [
+   {
+    "name": "Rickshaw",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": -1,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "Slots",
+    "p": [
+     -3.67,
+     5.95,
+     0.0
+    ],
+    "parent": 0,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     2.94378,
+     2.94378,
+     2.94378
+    ]
+   },
+   {
+    "name": "Slot1",
+    "p": [
+     1.265,
+     -1.716,
+     3.257
+    ],
+    "parent": 1,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "Rickshaw",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": 0,
+    "r": [
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "RickshawBase",
+    "p": [
+     -0.0,
+     2.34699,
+     0.089575
+    ],
+    "parent": 3,
+    "r": [
+     -0.707107,
+     0.0,
+     -0.0,
+     0.707107
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "RickshawPillow1",
+    "p": [
+     1.443161,
+     0.273426,
+     3.390286
+    ],
+    "parent": 4,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "RickshawPillow2",
+    "p": [
+     -1.478592,
+     -0.131615,
+     3.160329
+    ],
+    "parent": 4,
+    "r": [
+     -0.0,
+     -0.0,
+     -0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "RickshawLeftWheel",
+    "p": [
+     1.91364,
+     2.346533,
+     0.072602
+    ],
+    "parent": 3,
+    "r": [
+     -0.704416,
+     0.061628,
+     -0.061628,
+     0.704416
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "RickshawRightWheel",
+    "p": [
+     -1.91364,
+     2.346533,
+     0.072602
+    ],
+    "parent": 3,
+    "r": [
+     -0.704416,
+     -0.061628,
+     0.061628,
+     0.704416
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  ],
+  "renderers": [
+   {
+    "center": [
+     0.00129,
+     4.815741,
+     2.846838
+    ],
+    "counts": [
+     10368,
+     2760,
+     7800
+    ],
+    "materials": [
+     "t2_Settlement_wood_stone_a",
+     "t2_Settlement_wood_stone_a",
+     "RickshawCartSeat"
+    ],
+    "mesh": "RickshawBase",
+    "node": 4,
+    "skinned": false
+   },
+   {
+    "center": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "counts": [
+     3036
+    ],
+    "materials": [
+     "RickshawCartPillow"
+    ],
+    "mesh": "RickshawPillow1",
+    "node": 5,
+    "skinned": false
+   },
+   {
+    "center": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "counts": [
+     4506
+    ],
+    "materials": [
+     "T5_MaterialSwatches"
+    ],
+    "mesh": "RickshawPillow2",
+    "node": 6,
+    "skinned": false
+   },
+   {
+    "center": [
+     0.262378,
+     0.000551,
+     -1e-06
+    ],
+    "counts": [
+     5721
+    ],
+    "materials": [
+     "t2_Settlement_wood_stone_a"
+    ],
+    "mesh": "RickshawLeftWheel",
+    "node": 7,
+    "skinned": false
+   },
+   {
+    "center": [
+     -0.262378,
+     0.000551,
+     -1e-06
+    ],
+    "counts": [
+     5721
+    ],
+    "materials": [
+     "t2_Settlement_wood_stone_a"
+    ],
+    "mesh": "RickshawRightWheel",
+    "node": 8,
+    "skinned": false
+   }
+  ],
+  "seat": 2,
+  "vanes": []
+ },
  "Skiff.prefab": {
   "animators": [
    {
@@ -9850,6 +10877,141 @@
    8
   ]
  },
+ "SmallVessel.prefab": {
+  "animators": [],
+  "nodes": [
+   {
+    "name": "SmallVessel",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": -1,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "Slots",
+    "p": [
+     0.0,
+     0.0,
+     1.02
+    ],
+    "parent": 0,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     2.943779,
+     2.943779,
+     2.943779
+    ]
+   },
+   {
+    "name": "Slot1",
+    "p": [
+     0.49,
+     0.21,
+     -3.59
+    ],
+    "parent": 1,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "boat_small",
+    "p": [
+     0.0,
+     -3.77,
+     0.62535
+    ],
+    "parent": 0,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.258422,
+     1.258422,
+     1.258422
+    ]
+   },
+   {
+    "name": "bitcraft_boat",
+    "p": [
+     -0.0,
+     0.0,
+     0.0
+    ],
+    "parent": 3,
+    "r": [
+     0.0,
+     1.0,
+     0.0,
+     0.0
+    ],
+    "s": [
+     8.0,
+     8.0,
+     8.0
+    ]
+   }
+  ],
+  "renderers": [
+   {
+    "center": [
+     0.0,
+     1.647575,
+     -0.190862
+    ],
+    "counts": [
+     3177,
+     3168,
+     936,
+     35748,
+     186,
+     93
+    ],
+    "materials": [
+     "Hull",
+     "Mast",
+     "Sail",
+     "Rope_Basic",
+     "MetalCastIron",
+     "WaterTransparencyMask"
+    ],
+    "mesh": "bitcraft_boat_mesh",
+    "node": 4,
+    "skinned": false
+   }
+  ],
+  "seat": 2,
+  "vanes": []
+ },
  "SvimSkiffRideAlong.prefab": {
   "animators": [
    {
@@ -10460,5 +11622,72 @@
   "vanes": [
    11
   ]
+ },
+ "TraderStand.prefab": {
+  "animators": [],
+  "nodes": [
+   {
+    "name": "TraderStand",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": -1,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "MarketCounter",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": 0,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     0.92929,
+     0.92929,
+     0.743432
+    ]
+   }
+  ],
+  "renderers": [
+   {
+    "center": [
+     0.218636,
+     2.145413,
+     -0.461077
+    ],
+    "counts": [
+     15828,
+     3744
+    ],
+    "materials": [
+     "Settlement_wood_stone_a",
+     "Settlement_clay_Hide_atlas"
+    ],
+    "mesh": "MarketCounter",
+    "node": 1,
+    "skinned": false
+   }
+  ],
+  "seat": null,
+  "vanes": []
  }
 }

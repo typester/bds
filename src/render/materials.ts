@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { cachedFetch } from "@/lib/assetCache";
-import { fetchText, pathOfGuid, rawUrl } from "@/lib/repo";
+import { fetchText, pathOfGuid, rawUrl, wrapOfGuid } from "@/lib/repo";
 import { asMap, asRef, namedEntries, parseUnityYaml, type YamlValue } from "@/lib/unityYaml";
 import { decodePsd } from "@/lib/psd";
 import { createCelMaterial, type CelParams } from "./celMaterial";
@@ -19,7 +19,9 @@ export interface TextureOptions {
   ramp?: boolean;
 }
 
-async function loadImageTexture(url: string, options: TextureOptions): Promise<THREE.Texture> {
+const WRAPS: THREE.Wrapping[] = [THREE.RepeatWrapping, THREE.ClampToEdgeWrapping, THREE.MirroredRepeatWrapping];
+
+async function loadImageTexture(url: string, wrap: [number, number], options: TextureOptions): Promise<THREE.Texture> {
   const response = await cachedFetch(url);
   if (!response.ok) throw new Error(`${response.status} for ${url}`);
   let t: THREE.Texture;
@@ -34,7 +36,8 @@ async function loadImageTexture(url: string, options: TextureOptions): Promise<T
     }
   }
   t.colorSpace = options.ramp ? THREE.NoColorSpace : THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = options.ramp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  t.wrapS = options.ramp ? THREE.ClampToEdgeWrapping : (WRAPS[wrap[0]] ?? THREE.RepeatWrapping);
+  t.wrapT = options.ramp ? THREE.ClampToEdgeWrapping : (WRAPS[wrap[1]] ?? THREE.RepeatWrapping);
   if (options.ramp) {
     t.magFilter = THREE.NearestFilter;
     t.minFilter = THREE.NearestFilter;
@@ -51,7 +54,7 @@ export function loadTexture(guid: string | undefined, options: TextureOptions = 
   let p = textures.get(key);
   if (!p) {
     const path = pathOfGuid(guid);
-    p = path ? loadImageTexture(rawUrl(path), options).catch(() => null) : Promise.resolve(null);
+    p = path ? loadImageTexture(rawUrl(path), wrapOfGuid(guid), options).catch(() => null) : Promise.resolve(null);
     textures.set(key, p);
   }
   return p;

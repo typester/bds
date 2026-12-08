@@ -12,21 +12,28 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <header class="flex items-baseline gap-2 border-b border-border bg-panel px-4 py-2.5">
-      <a class="font-semibold tracking-tight" href="/">BDS</a>
-      <span class="text-xs text-muted-foreground">Dressing simulator for BitCraft</span>
+    <header class="border-b border-border bg-panel">
+      <div class="mx-auto flex max-w-3xl items-baseline gap-2 px-4 py-2.5">
+        <a class="font-semibold tracking-tight" href="/">BDS</a>
+        <span class="text-xs text-muted-foreground">Dressing simulator for BitCraft</span>
+      </div>
     </header>
 
-    <main class="mx-auto max-w-2xl px-4 pt-8 pb-6">
-      <h1 class="mb-3 text-2xl font-semibold tracking-tight">About BDS</h1>
-      <p class="text-[15px] leading-relaxed">
+    <main class="mx-auto max-w-3xl px-4 pt-8 pb-6 md:pt-12 md:pb-10">
+      <h1 class="mb-3 text-2xl font-semibold tracking-tight md:mb-4 md:text-3xl">About BDS</h1>
+      <p class="text-[15px] leading-relaxed md:text-lg">
         BDS is a dressing simulator for BitCraft Online. Try the game's cosmetics on a character before you buy them,
         from the store or as deeds on the market: outfits, hats, hair, masks, capes and mounts, drawn with the game's
         own models, textures and animations.
       </p>
+      <a
+        class="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 md:mt-6 md:px-5 md:py-2.5 md:text-[15px]"
+        href="/"
+        >Open BDS</a
+      >
 
-      <h2 class="mt-7 mb-2 text-base font-semibold">How to use</h2>
-      <ul class="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-muted-foreground">
+      <h2 class="mt-7 mb-2 text-base font-semibold md:mt-10 md:mb-3 md:text-lg">How to use</h2>
+      <ul class="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-muted-foreground md:space-y-1.5 md:text-base">
         <li>Type a character's name and press Load to start from how they look in the game now.</li>
         <li>
           Pick a slot, then a cosmetic to put it on. Premium lists the store's cosmetics, Gone the ones it no longer
@@ -43,8 +50,8 @@
         </li>
       </ul>
 
-      <h2 class="mt-7 mb-2 text-base font-semibold">Where things come from</h2>
-      <ul class="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-muted-foreground">
+      <h2 class="mt-7 mb-2 text-base font-semibold md:mt-10 md:mb-3 md:text-lg">Where things come from</h2>
+      <ul class="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-muted-foreground md:space-y-1.5 md:text-base">
         <li>
           The game's models and textures are loaded by your browser straight from Clockwork Labs' public repository,
           <a class="text-primary underline-offset-2 hover:underline" href="https://github.com/clockworklabs/BitCraftPublic"
@@ -58,8 +65,8 @@
         </li>
       </ul>
 
-      <h2 class="mt-7 mb-2 text-base font-semibold">Limits</h2>
-      <ul class="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-muted-foreground">
+      <h2 class="mt-7 mb-2 text-base font-semibold md:mt-10 md:mb-3 md:text-lg">Limits</h2>
+      <ul class="list-disc space-y-1 pl-5 text-sm leading-relaxed marker:text-muted-foreground md:space-y-1.5 md:text-base">
         <li>
           Some looks are approximations: basic capes show their base colour instead of an empire's, crowns stand
           still, and the lighting is simpler than the game's.
@@ -68,8 +75,8 @@
         <li>The cosmetics are those of the public repository at one point in time, so the newest may be missing.</li>
       </ul>
 
-      <h2 class="mt-7 mb-2 text-base font-semibold">Made by</h2>
-      <p class="text-sm leading-relaxed">
+      <h2 class="mt-7 mb-2 text-base font-semibold md:mt-10 md:mb-3 md:text-lg">Made by</h2>
+      <p class="text-sm leading-relaxed md:text-base">
         typester, Expert Hunter of Moonlight, R14. Questions, ideas and bugs:
         <a class="text-primary underline-offset-2 hover:underline" href="https://github.com/typester/bds/issues">GitHub issues</a>
         or
@@ -77,21 +84,23 @@
       </p>
     </main>
 
-    <footer class="mx-auto max-w-2xl border-t border-border px-4 pt-4 pb-8 text-xs leading-relaxed text-muted-foreground">
-      <p class="mb-1.5">
-        BDS is a fan-made tool, not affiliated with or endorsed by Clockwork Labs. Based on BitCraft assets by Clockwork
-        Labs, used under the
-        <a
-          class="text-primary underline-offset-2 hover:underline"
-          href="https://github.com/clockworklabs/BitCraftPublic/blob/master/BITCRAFT-COMMUNITY-LICENSE.md"
-          >BitCraft Community License</a
-        >. BitCraft is a trademark of Clockwork Labs, Inc.
-      </p>
-      <p>
-        The code of BDS is MIT-licensed:
-        <a class="text-primary underline-offset-2 hover:underline" href="https://github.com/typester/bds">typester/bds</a>
-        on GitHub.
-      </p>
+    <footer class="border-t border-border">
+      <div class="mx-auto max-w-3xl px-4 pt-4 pb-8 text-xs leading-relaxed text-muted-foreground md:text-sm">
+        <p class="mb-1.5">
+          BDS is a fan-made tool, not affiliated with or endorsed by Clockwork Labs. Based on BitCraft assets by Clockwork
+          Labs, used under the
+          <a
+            class="text-primary underline-offset-2 hover:underline"
+            href="https://github.com/clockworklabs/BitCraftPublic/blob/master/BITCRAFT-COMMUNITY-LICENSE.md"
+            >BitCraft Community License</a
+          >. BitCraft is a trademark of Clockwork Labs, Inc.
+        </p>
+        <p>
+          The code of BDS is MIT-licensed:
+          <a class="text-primary underline-offset-2 hover:underline" href="https://github.com/typester/bds">typester/bds</a>
+          on GitHub.
+        </p>
+      </div>
     </footer>
   </body>
 </html>

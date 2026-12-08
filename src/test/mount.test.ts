@@ -145,4 +145,31 @@ describe("resolveMounts", () => {
     expect(m.run).toEqual({ file: "Assets/Fbx/Animal_Run.fbx", id: "333" });
     fs.rmSync(repo.clone, { recursive: true, force: true });
   });
+
+  it("refuses a spring chain that sets what springBone.ts does not port", () => {
+    const repo = miniatureRepo();
+    const spring = {
+      roots: ["DEF-EarBase.L"],
+      updateRate: 30,
+      updateMode: 0,
+      damping: 0.5,
+      elasticity: 0.3,
+      stiffness: 0.6,
+      inert: 0.7,
+      friction: 1,
+      radius: 0.1,
+      endLength: 0,
+      blendWeight: 1,
+      endOffset: [0, 0, 0],
+      gravity: [0, -9.8, 0],
+      force: [0, 0, 0],
+    };
+    const client: Record<string, ClientPrefab> = {
+      "Skin.prefab": { materials: { Animal: ["Animal_Skin"], Saddle: ["Saddle"] }, seat: "DEF-Saddle", springBones: [spring] },
+    };
+    expect(resolveMounts(repo, client).problems).toEqual([
+      "Skin.prefab: a spring chain uses update mode 0, gravity, which springBone.ts does not port",
+    ]);
+    fs.rmSync(repo.clone, { recursive: true, force: true });
+  });
 });

@@ -4,6 +4,7 @@ import { cachedFetch } from "./assetCache";
 export interface MountSpring {
   roots: string[];
   updateRate: number;
+  updateMode: number;
   damping: number;
   elasticity: number;
   stiffness: number;

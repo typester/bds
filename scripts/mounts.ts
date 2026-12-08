@@ -10,6 +10,7 @@ import { asList, asMap, asRef, parseUnityDocuments, type UnityDocument } from ".
 export interface ClientSpring {
   roots: string[];
   updateRate: number;
+  updateMode: number;
   damping: number;
   elasticity: number;
   stiffness: number;
@@ -21,6 +22,7 @@ export interface ClientSpring {
   endOffset: number[];
   gravity: number[];
   force: number[];
+  colliders?: number;
 }
 
 export interface ClientPrefab {
@@ -174,8 +176,29 @@ function materialsByName(repo: Repo): Map<string, string> {
   return out;
 }
 
+// DynamicBone's UpdateMode.Default, the only one src/render/springBone.ts ports.
+const DEFAULT_UPDATE_MODE = 3;
+
+/** What a spring chain sets that src/render/springBone.ts leaves out, as the game's goats leave it unset. */
+function unportedSpring(s: ClientSpring): string[] {
+  const set = (v: number[]) => v.some((x) => x !== 0);
+  return [
+    s.updateMode !== DEFAULT_UPDATE_MODE ? `update mode ${s.updateMode}` : "",
+    set(s.gravity) ? "gravity" : "",
+    set(s.force) ? "force" : "",
+    s.endLength > 0 || set(s.endOffset) ? "an end bone" : "",
+    s.colliders ? "colliders" : "",
+  ].filter(Boolean);
+}
+
 export function resolveMounts(repo: Repo, client: Record<string, ClientPrefab>): { mounts: MountDef[]; problems: string[] } {
   const problems: string[] = [];
+  for (const [name, prefab] of Object.entries(client)) {
+    for (const spring of prefab.springBones) {
+      const unported = unportedSpring(spring);
+      if (unported.length) problems.push(`${name}: a spring chain uses ${unported.join(", ")}, which springBone.ts does not port`);
+    }
+  }
   const collectibleOf = new Map<string, number>();
   for (const p of soFiles(repo, "Collectible")) {
     const meta = path.join(repo.clone, `${p}.meta`);

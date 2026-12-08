@@ -86,6 +86,7 @@
      "DEF-EarBase.R"
     ],
     "stiffness": 0.6,
+    "updateMode": 3,
     "updateRate": 30.0
    }
   ]
@@ -129,6 +130,7 @@
      "DEF-EarBase.R"
     ],
     "stiffness": 0.6,
+    "updateMode": 3,
     "updateRate": 30.0
    }
   ]
@@ -172,6 +174,7 @@
      "DEF-EarBase.R"
     ],
     "stiffness": 0.6,
+    "updateMode": 3,
     "updateRate": 30.0
    }
   ]
@@ -215,6 +218,7 @@
      "DEF-EarBase.R"
     ],
     "stiffness": 0.6,
+    "updateMode": 3,
     "updateRate": 30.0
    }
   ]
@@ -279,6 +283,7 @@
      "DEF-EarBase.R"
     ],
     "stiffness": 0.6,
+    "updateMode": 3,
     "updateRate": 30.0
    }
   ]
@@ -322,6 +327,7 @@
      "DEF-EarBase.R"
     ],
     "stiffness": 0.6,
+    "updateMode": 3,
     "updateRate": 30.0
    }
   ]
@@ -365,6 +371,7 @@
      "DEF-EarBase.R"
     ],
     "stiffness": 0.6,
+    "updateMode": 3,
     "updateRate": 30.0
    }
   ]
@@ -408,6 +415,7 @@
      "DEF-EarBase.R"
     ],
     "stiffness": 0.6,
+    "updateMode": 3,
     "updateRate": 30.0
    }
   ]
@@ -451,6 +459,7 @@
      "DEF-EarBase.R"
     ],
     "stiffness": 0.6,
+    "updateMode": 3,
     "updateRate": 30.0
    }
   ]

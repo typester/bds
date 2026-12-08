@@ -11,6 +11,9 @@ const LIGHT_IN_VIEW = new THREE.Vector3(-0.45, 0.55, 0.7).normalize();
 const NARROW_STAGE = 600;
 // A mounted character is framed from this far round to its left, so the animal's length shows.
 const MOUNTED_VIEW_ANGLE = THREE.MathUtils.degToRad(35);
+// No frame counts as longer than Unity's default maximum delta time, as in the game: the goats' ears step by the frame's
+// time, and a tab shown again after a while would fling them.
+const MAX_FRAME_SECONDS = 1 / 3;
 
 /** What the stage's buttons pick; on a mount, anything but idle is the mount's run. */
 export type StageMotion = Extract<Motion, "idle" | "walk" | "run" | "fastRun">;
@@ -200,7 +203,7 @@ export class Viewer {
   private loop = () => {
     this.frame = requestAnimationFrame(this.loop);
     this.timer.update();
-    const dt = this.timer.getDelta();
+    const dt = Math.min(this.timer.getDelta(), MAX_FRAME_SECONDS);
     this.controls.update();
     this.mount?.update(dt);
     this.character?.update(dt);

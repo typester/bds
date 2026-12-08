@@ -3,7 +3,7 @@ import { REPO_REF } from "./repo";
 // The game's files, kept in the visitor's own browser (Cache Storage) under the pinned commit, which never changes
 // what a URL holds. Cache Storage exists only in a secure context (https, localhost); elsewhere this is plain fetch.
 
-const PREFIX = "dressing-room-";
+const PREFIX = "bds-";
 
 let opened: Promise<Cache | null> | null = null;
 

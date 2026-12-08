@@ -1,4 +1,4 @@
-const DB = "dressing-room";
+const DB = "bds";
 const STORE = "cache";
 
 function open(): Promise<IDBDatabase> {

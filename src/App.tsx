@@ -216,7 +216,10 @@ export function App() {
   return (
     <div className="flex h-dvh flex-col">
       <header className="flex shrink-0 items-center gap-2 border-b border-border bg-panel px-3 py-2 md:gap-3 md:px-4">
-        <span className="hidden font-semibold tracking-tight md:inline">Dressing Room</span>
+        <span className="hidden items-baseline gap-2 md:flex">
+          <span className="font-semibold tracking-tight">BDS</span>
+          <span className="text-xs text-muted-foreground">Dressing simulator for BitCraft</span>
+        </span>
         <form
           className="flex min-w-0 flex-1 items-center gap-2 md:ml-4 md:flex-none"
           onSubmit={(e) => {

@@ -1,7 +1,8 @@
-# Dressing Room
+# BDS
 
-Try BitCraft Online's cosmetics on a character in the browser before you buy them: outfits, hats, hair, masks,
-capes and mount appearances, worn or ridden by your own character the way the game draws it.
+Dressing simulator for BitCraft. Try BitCraft Online's cosmetics on a character in the browser before you buy them:
+outfits, hats, hair, masks, capes and mount appearances, worn or ridden by your own character the way the game
+draws it.
 
 Not affiliated with or endorsed by Clockwork Labs.
 

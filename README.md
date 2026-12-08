@@ -39,7 +39,7 @@ npm run dev
 
 `npm test` runs the unit tests; `npm run build` builds `dist/` and fails if any game file ended up in it.
 
-When the game's repository changes, rebuild the index (it clones the repository's metadata, about 8 MB, into
+When the game's repository changes, rebuild the index (it clones the repository's metadata, about 10 MB, into
 `.cache/`):
 
 ```sh

@@ -30,6 +30,8 @@ and loads each model and texture at runtime from Clockwork Labs' public reposito
 assets: only code, and an index of the files each cosmetic needs (`src/generated/index.json`). What the public
 mount prefabs leave out (the material of each part, the bone the rider sits on, the goats' ear chains) was read from
 the game's build and is kept in `scripts/mounts-client.json`, as names of the public repository's files and bones.
+On bds.typester.dev, the page counts visits with a self-hosted Umami (no cookies), one per page, without the outfit
+in the link.
 
 ## Run it
 

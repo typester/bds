@@ -4,6 +4,8 @@ Dressing simulator for BitCraft. Try BitCraft Online's cosmetics on a character 
 outfits, hats, hair, masks, capes and mount appearances, worn or ridden by your own character the way the game
 draws it.
 
+Open it at https://bds.typester.dev.
+
 Not affiliated with or endorsed by Clockwork Labs.
 
 ## Use it

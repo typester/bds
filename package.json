@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/check-dist.ts",
+    "deploy": "npm run build && npx --yes wrangler pages deploy dist --project-name=bds --branch=main --commit-dirty=true",
     "preview": "vite preview",
     "index": "node scripts/build-index.ts",
     "test": "vitest run"

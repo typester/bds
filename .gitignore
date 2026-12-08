@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.wrangler/
 # The sparse clone of the game's public repository that scripts/build-index.ts reads. It holds the game's assets'
 # metadata, which this project never publishes.
 .cache/

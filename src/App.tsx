@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { loadCatalog, loadPlayer, TYPE, type Catalog, type Collectible, type Player } from "@/game/catalog";
 import { dress } from "@/game/dress";
 import { empireOf, loadEmpires, type Emblem, type Empire, type EmpireData } from "@/game/empires";
-import { decodeOutfit, encodeOutfit } from "@/game/share";
+import { decodeOutfit, encodeOutfit, type EmblemMark } from "@/game/share";
 import { deployableKind, EMPIRE_KEY, lookOf, RIDE_SLOTS, slotOf, SLOTS, type RideKind, type Wearing } from "@/game/slots";
 import { deployableOf, mountOf } from "@/lib/repo";
 import type { Character } from "@/render/character";
@@ -48,6 +48,8 @@ export function App() {
   const [empiresFailed, setEmpiresFailed] = useState(false);
   const [emblem, setEmblem] = useState<Emblem | null>(null);
   const [basedOn, setBasedOn] = useState<Empire | null>(null);
+  // An empire a link names, until the empires have arrived and its emblem is known.
+  const [linkEmpire, setLinkEmpire] = useState<number | null>(null);
   const [slotKey, setSlotKey] = useState("torso");
   const [tab, setTab] = useState<"items" | "wearing">("items");
   const [busy, setBusy] = useState(true);
@@ -77,6 +79,7 @@ export function App() {
     setWearing(lookOf(cat, found.look, false));
     setEmblem(found.empire?.emblem ?? null);
     setBasedOn(null);
+    setLinkEmpire(null);
   }
 
   useEffect(() => {
@@ -86,11 +89,18 @@ export function App() {
         const outfit = decodeOutfit(location.hash.slice(1));
         setWearing(outfit ? lookOf(cat, outfit.ids) : starterLook(cat));
         setEmblem(outfit?.emblem ?? null);
+        setLinkEmpire(outfit?.empireId ?? null);
       },
       (e) => setError(`The game's data could not be reached: ${message(e)}`),
     );
     loadEmpires().then(setEmpires, () => setEmpiresFailed(true));
   }, []);
+
+  useEffect(() => {
+    if (!empires || linkEmpire === null) return;
+    setEmblem(empires.empires.find((e) => e.id === linkEmpire)?.emblem ?? null);
+    setLinkEmpire(null);
+  }, [empires, linkEmpire]);
 
   useEffect(() => {
     if (!stage) return;
@@ -180,8 +190,12 @@ export function App() {
   }, [rideKind, motion]);
 
   useEffect(() => {
-    if (wearing) history.replaceState(null, "", `#${encodeOutfit(wearing, emblem)}`);
-  }, [wearing, emblem]);
+    if (!wearing) return;
+    const empire = emblem && empires ? empireOf(empires, emblem) : null;
+    const mark: EmblemMark =
+      linkEmpire !== null ? { empireId: linkEmpire } : empire ? { empireId: empire.id } : emblem ? { emblem } : null;
+    history.replaceState(null, "", `#${encodeOutfit(wearing.values(), mark)}`);
+  }, [wearing, emblem, empires, linkEmpire]);
 
   const slot = SLOTS.find((s) => s.key === slotKey) ?? SLOTS[0];
 
@@ -209,6 +223,7 @@ export function App() {
     setWearing(player ? lookOf(catalog, player.look, false) : starterLook(catalog));
     setEmblem(player?.empire?.emblem ?? null);
     setBasedOn(null);
+    setLinkEmpire(null);
   }
 
   /** An emblem shows on a cape only: choosing one with no cape on puts on the Empire Cape, the game's plain one. */
@@ -221,6 +236,7 @@ export function App() {
   function chooseEmpire(empire: Empire | null) {
     setEmblem(empire?.emblem ?? null);
     setBasedOn(empire);
+    setLinkEmpire(null);
     if (empire) wearCapeIfNone();
   }
 
@@ -228,6 +244,7 @@ export function App() {
     const from = empires ? empireOf(empires, emblem) : null;
     if (from) setBasedOn(from);
     setEmblem(next);
+    setLinkEmpire(null);
     wearCapeIfNone();
   }
 

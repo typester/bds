@@ -7,16 +7,6 @@ export const MAX_PER_TYPE = 36 * 36 - 1;
 // each (src/game/share.ts).
 export const SHARED_TYPES = new Set([14, 23]);
 
-/** One list: the previous list kept as it is, the ids it lacks added at its end in ascending order. */
-export function mergeList(previous: number[] | undefined, current: number[], max: number, what: string): number[] {
-  const kept = [...(previous ?? [])];
-  const known = new Set(kept);
-  const added = [...new Set(current)].filter((id) => !known.has(id)).sort((a, b) => a - b);
-  const list = [...kept, ...added];
-  if (list.length > max) throw new Error(`${what}: ${list.length} ids, more than a two-character link number can hold`);
-  return list;
-}
-
 export function mergeNumbers(
   previous: Record<string, number[]> | undefined,
   current: Map<number, number[]>,
@@ -24,21 +14,15 @@ export function mergeNumbers(
   const out: Record<string, number[]> = {};
   const types = new Set<string>([...Object.keys(previous ?? {}), ...[...current.keys()].map(String)]);
   for (const type of [...types].sort((a, b) => Number(a) - Number(b))) {
+    const kept = [...(previous?.[type] ?? [])];
+    const known = new Set(kept);
+    const added = [...(current.get(Number(type)) ?? [])].filter((id) => !known.has(id)).sort((a, b) => a - b);
+    const list = [...kept, ...added];
     const max = SHARED_TYPES.has(Number(type)) ? Math.floor(MAX_PER_TYPE / 2) : MAX_PER_TYPE;
-    out[type] = mergeList(previous?.[type], current.get(Number(type)) ?? [], max, `type ${type}`);
+    if (list.length > max) {
+      throw new Error(`type ${type} has ${list.length} collectibles, more than a two-character link number can hold`);
+    }
+    out[type] = list;
   }
   return out;
-}
-
-/** The emblem's link numbers: the empire colours (both kinds in one list) and the icons with the shapes. */
-export interface EmblemNumbers {
-  colors: number[];
-  icons: number[];
-}
-
-export function mergeEmblemNumbers(previous: EmblemNumbers | undefined, colors: number[], icons: number[]): EmblemNumbers {
-  return {
-    colors: mergeList(previous?.colors, colors, MAX_PER_TYPE, "empire colours"),
-    icons: mergeList(previous?.icons, icons, MAX_PER_TYPE, "empire icons and shapes"),
-  };
 }

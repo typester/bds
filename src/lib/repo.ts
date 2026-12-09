@@ -123,8 +123,6 @@ interface Index {
   /** The textures the game does not repeat: Unity's wrap mode across and up (1 clamp, 2 mirror). */
   wraps?: Record<string, [number, number]>;
   numbers: Record<string, number[]>;
-  /** The empire colours' and the icons' (shapes included) ids in their short-link order. */
-  emblemNumbers: { colors: number[]; icons: number[] };
   mounts: MountDef[];
   deployables: { prefabs: Record<string, DeployablePrefab>; looks: IndexLook[] };
 }
@@ -238,12 +236,7 @@ export function iconUrl(iconAssetName: string): string | null {
   return path ? rawUrl(path) : null;
 }
 
-/** The collectible ids of a type in their short-link order (see scripts/numbering.ts). */
+/** The collectible ids of a type in the order format 1 links numbered them (see scripts/numbering.ts). */
 export function linkNumbers(type: number): number[] {
   return index.numbers[String(type)] ?? [];
-}
-
-/** The empire colours' or the icons' (shapes included) ids in their short-link order. */
-export function emblemLinkNumbers(list: "colors" | "icons"): number[] {
-  return index.emblemNumbers?.[list] ?? [];
 }

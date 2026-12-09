@@ -1,4 +1,3 @@
-import { emblemLinkNumbers } from "@/lib/repo";
 import { readCache, writeCache } from "./cache";
 import { query, type Row } from "./relay";
 
@@ -162,20 +161,4 @@ export function validEmblem(data: EmpireData, e: Emblem): boolean {
 /** An emblem started from nothing: the first choice of each of the editor's lists. */
 export function firstEmblem(data: EmpireData): Emblem {
   return { icon: data.iconList[0].id, shape: data.shapeList[0].id, color1: data.color1s[0].id, color2: data.color2s[0].id };
-}
-
-/** Link numbers of an emblem's four ids (colour 1, colour 2, shape, icon), or null if one has none. */
-export function emblemNumbers(e: Emblem, numbersOf = emblemLinkNumbers): [number, number, number, number] | null {
-  const colors = numbersOf("colors");
-  const icons = numbersOf("icons");
-  const n = [colors.indexOf(e.color1), colors.indexOf(e.color2), icons.indexOf(e.shape), icons.indexOf(e.icon)].map((i) => i + 1);
-  return n.every((x) => x > 0) ? (n as [number, number, number, number]) : null;
-}
-
-/** The emblem four link numbers name, or null if one is empty or unknown. */
-export function emblemFromNumbers(n: number[], numbersOf = emblemLinkNumbers): Emblem | null {
-  const colors = numbersOf("colors");
-  const icons = numbersOf("icons");
-  const [c1, c2, shape, icon] = [colors[n[0] - 1], colors[n[1] - 1], icons[n[2] - 1], icons[n[3] - 1]];
-  return [c1, c2, shape, icon].every((x) => x !== undefined) ? { color1: c1, color2: c2, shape, icon } : null;
 }

@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { resolveDeployables, type ClientDeployable, type DeployablePrefab } from "./deployables.ts";
 import { resolveMounts, type ClientPrefab } from "./mounts.ts";
-import { mergeEmblemNumbers, mergeNumbers } from "./numbering.ts";
+import { mergeNumbers } from "./numbering.ts";
 
 const REPO = "https://github.com/clockworklabs/BitCraftPublic.git";
 const root = path.resolve(import.meta.dirname, "..");
@@ -27,8 +27,6 @@ const SPARSE = [
   "/Assets/_Project/StaticData/ScriptableObjects/Collectible/*.meta",
   "/Assets/_Project/StaticData/ScriptableObjects/Deployable/*.asset",
   "/Assets/_Project/StaticData/ScriptableObjects/DeployableAppearanceOverride/*.asset",
-  "/Assets/_Project/StaticData/ScriptableObjects/EmpireColor/*.asset",
-  "/Assets/_Project/StaticData/ScriptableObjects/EmpireIcon/*.asset",
   "/Assets/_Project/StaticAssets/_AddressedAssets/Prefabs/Vehicles/*.prefab",
   "/Assets/_Project/StaticAssets/FBXs/Mounts/**/*.controller",
   // The boats', carts', caches' and the stand's materials, the prefabs nested in them, and the controllers of the
@@ -207,17 +205,8 @@ function main() {
     const guid = addressOf.get(`Sprites/${icon}`);
     if (guid) addRoot(`Sprites/${icon}`, guid);
   }
-  const previous = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")) : undefined;
-  const numbers = mergeNumbers(previous?.numbers, idsByType);
-  const soIds = (dir: string) => {
-    const full = path.join(assets, "_Project", "StaticData", "ScriptableObjects", dir);
-    return fs
-      .readdirSync(full)
-      .filter((f) => f.endsWith(".asset"))
-      .map((f) => Number(/\n  id: (-?\d+)/.exec(fs.readFileSync(path.join(full, f), "utf8"))?.[1]))
-      .filter(Number.isFinite);
-  };
-  const emblemNumbers = mergeEmblemNumbers(previous?.emblemNumbers, soIds("EmpireColor"), soIds("EmpireIcon"));
+  const previous = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, "utf8")).numbers : undefined;
+  const numbers = mergeNumbers(previous, idsByType);
 
   const client = JSON.parse(fs.readFileSync(path.join(root, "scripts", "mounts-client.json"), "utf8")) as Record<string, ClientPrefab>;
   const { mounts, problems } = resolveMounts({ clone, pathOf, addressOf }, client);
@@ -319,7 +308,6 @@ function main() {
     files,
     wraps,
     numbers,
-    emblemNumbers,
     mounts: mountEntries,
     deployables: deployableEntries,
   };
@@ -334,7 +322,6 @@ function main() {
   console.log(`commit ${commit}`);
   console.log(`${roots.size} addresses, ${keep.size} referenced files: ${[...kinds].map(([k, n]) => `${n} ${k}`).join(", ")}`);
   console.log(`link numbers: ${Object.entries(numbers).map(([t, ids]) => `type ${t} ${ids.length}`).join(", ")}`);
-  console.log(`emblem numbers: ${emblemNumbers.colors.length} colours, ${emblemNumbers.icons.length} icons and shapes`);
   console.log(`${mounts.length} mounts`);
   console.log(`${deployables.looks.length} boats, carts and caches from ${Object.keys(deployables.prefabs).length} prefabs`);
   console.log(`${(fs.statSync(out).size / 1024).toFixed(0)} KB written to ${path.relative(root, out)}`);

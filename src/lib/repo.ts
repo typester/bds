@@ -107,7 +107,16 @@ interface IndexLook {
 
 interface Index {
   ref: string;
-  base: { rig: string; idle: string; walk: string; run: string; fastRun: string; mountedIdle: string; mountedRun: string };
+  base: {
+    rig: string;
+    idle: string;
+    walk: string;
+    run: string;
+    fastRun: string;
+    mountedIdle: string;
+    mountedRun: string;
+    emblemFont: string;
+  };
   dirs: string[];
   addresses: Record<string, string>;
   files: Record<string, string>;
@@ -155,6 +164,8 @@ export const MOTION_PATHS = {
   fastRun: unpack(index.base.fastRun),
 };
 export const MOUNTED_PATHS = { idle: unpack(index.base.mountedIdle), run: unpack(index.base.mountedRun) };
+/** The TextMeshPro font asset whose SDF atlas holds the empires' icons and shapes. */
+export const EMBLEM_FONT_PATH = unpack(index.base.emblemFont);
 
 const mounts = new Map<number, MountDef>(
   index.mounts.map((m) => [
@@ -225,7 +236,7 @@ export function iconUrl(iconAssetName: string): string | null {
   return path ? rawUrl(path) : null;
 }
 
-/** The collectible ids of a type in their short-link order (see scripts/numbering.ts). */
+/** The collectible ids of a type in the order format 1 links numbered them (see scripts/numbering.ts). */
 export function linkNumbers(type: number): number[] {
   return index.numbers[String(type)] ?? [];
 }

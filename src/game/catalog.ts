@@ -1,3 +1,4 @@
+import { toEmblem, type Emblem } from "./empires";
 import { query, tagOf, type Row } from "./relay";
 import { readCache, writeCache } from "./cache";
 import type { HairMask } from "@/render/character";
@@ -116,6 +117,8 @@ export interface Player {
   /** What the game shows: the vault's activated cosmetics, then the clothes worn (the active preset's, if any). */
   look: number[];
   owned: Set<number>;
+  /** The empire the character is a citizen of, with its emblem as it is now; null outside an empire. */
+  empire: { id: number; emblem: Emblem } | null;
 }
 
 interface Slot {
@@ -150,6 +153,7 @@ export async function loadPlayer(name: string, catalog: Catalog): Promise<Player
   const where = await query("idc-global", [
     `SELECT user_region_state.* FROM user_region_state JOIN user_state ON user_region_state.identity = user_state.identity WHERE user_state.entity_id = ${entityId}`,
     `SELECT * FROM player_username_state WHERE entity_id = ${entityId}`,
+    `SELECT empire_emblem_state.* FROM empire_emblem_state JOIN empire_player_data_state ON empire_emblem_state.entity_id = empire_player_data_state.empire_entity_id WHERE empire_player_data_state.entity_id = ${entityId}`,
   ]);
   const region = Number(where.user_region_state?.[0]?.region_id);
   if (!region) return null;
@@ -174,5 +178,7 @@ export async function loadPlayer(name: string, catalog: Catalog): Promise<Player
     if (c) look.push(c.id);
   }
   const shown = where.player_username_state?.[0]?.username;
-  return { name: typeof shown === "string" && shown ? shown : name, entityId, region, look, owned };
+  const emblem = where.empire_emblem_state?.[0];
+  const empire = emblem ? { id: Number(emblem.entity_id), emblem: toEmblem(emblem) } : null;
+  return { name: typeof shown === "string" && shown ? shown : name, entityId, region, look, owned, empire };
 }

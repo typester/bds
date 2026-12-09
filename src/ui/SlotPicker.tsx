@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { SLOTS } from "@/game/slots";
+import { PICKER_SLOTS } from "@/game/slots";
 
 /** The slots, as a grid beside the list on a wide screen and as one row that scrolls sideways on a phone. */
 export function SlotPicker({ selected, onSelect }: { selected: string; onSelect: (key: string) => void }) {
@@ -14,7 +14,7 @@ export function SlotPicker({ selected, onSelect }: { selected: string; onSelect:
       ref={row}
       className="flex shrink-0 gap-1 overflow-x-auto border-b border-border p-2 [scrollbar-width:none] md:grid md:grid-cols-3 md:overflow-visible"
     >
-      {SLOTS.map((s) => (
+      {PICKER_SLOTS.map((s) => (
         <button
           key={s.key}
           type="button"

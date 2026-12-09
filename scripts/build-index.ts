@@ -56,6 +56,9 @@ const SPARSE = [
 const DRESSED_TYPES = new Set([1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 13, 14, 16, 18, 23, 24, 25]);
 
 const RIG = "Assets/_Project/StaticAssets/FBXs/Character/PlayerCharGeneric_VisualRig.fbx";
+// The font the cape's EmpireEmblem component cuts an empire's icon and shape from (Character.prefab's _fontAsset,
+// "EmpireIcons SDF"); only its path goes in the index, found through the .meta files.
+const EMBLEM_FONT_GUID = "0304297fda36c9545a4d47f63a51d848";
 // The clips the game's player animator plays standing, walking and running (PlayerCharacterAnimatorController's Idle
 // state, Walk_BlendTree, and Run_BlendTree at normal and at high speed).
 const TRAVERSAL = "Assets/_Project/StaticAssets/FBXs/Character/PlayerCharGeneric_Animations_Traversal";
@@ -227,6 +230,8 @@ function main() {
   for (const p of [RIG, ...Object.values(MOTIONS)]) {
     if (!fs.existsSync(path.join(clone, `${p}.meta`))) throw new Error(`${p} is not in the repository at ${commit}`);
   }
+  const emblemFont = pathOf.get(EMBLEM_FONT_GUID);
+  if (!emblemFont) throw new Error(`the emblem font ${EMBLEM_FONT_GUID} is not in the repository at ${commit}`);
 
   // Paths are stored as "<directory index>/<file name>", relative to Assets/, to keep the index small.
   const dirs: string[] = [];
@@ -254,7 +259,11 @@ function main() {
     const [u, v] = [wrap("U"), wrap("V")];
     if (u || v) wraps[g] = [u, v];
   }
-  const base = { rig: pack(RIG), ...Object.fromEntries(Object.entries(MOTIONS).map(([m, p]) => [m, pack(p)])) };
+  const base = {
+    rig: pack(RIG),
+    ...Object.fromEntries(Object.entries(MOTIONS).map(([m, p]) => [m, pack(p)])),
+    emblemFont: pack(emblemFont),
+  };
   const mountEntries = mounts.map((m) => ({
     id: m.collectible,
     fbx: pack(m.fbx),
@@ -291,7 +300,17 @@ function main() {
         : {}),
     })),
   };
-  const index = { ref: commit, base, dirs, addresses, files, wraps, numbers, mounts: mountEntries, deployables: deployableEntries };
+  const index = {
+    ref: commit,
+    base,
+    dirs,
+    addresses,
+    files,
+    wraps,
+    numbers,
+    mounts: mountEntries,
+    deployables: deployableEntries,
+  };
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(index) + "\n");
 

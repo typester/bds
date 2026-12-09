@@ -48,6 +48,14 @@ export const SLOTS: SlotDef[] = [
   })),
 ];
 
+/** The Empire slot: not a collectible's, the empire emblem the capes show. It follows Cape on the page, not in links. */
+export const EMPIRE_KEY = "empire";
+
+/** The slots as the page lists them. */
+export const PICKER_SLOTS: { key: string; label: string }[] = SLOTS.flatMap((s) =>
+  s.key === "cape" ? [s, { key: EMPIRE_KEY, label: "Empire" }] : [s],
+);
+
 /** What a character can be in: the slots of which one at most is worn, as the game seats it in one deployable at a time. */
 export type RideKind = Exclude<DeployableKind, "cache" | "stand">;
 export const RIDE_SLOTS: RideKind[] = ["mount", "boat", "cart"];

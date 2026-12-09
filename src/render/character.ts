@@ -3,6 +3,8 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { fetchText, MOTION_PATHS, MOUNTED_PATHS, pathOfAddress, pathOfGuid, RIG_PATH, type ClipRef } from "@/lib/repo";
 import { clipFileId } from "@/lib/unityId";
 import { asList, asMap, asRef, parseUnityYaml, type Ref } from "@/lib/unityYaml";
+import { setMaterialEmblem } from "./celMaterial";
+import type { EmblemPaint } from "./emblem";
 import { loadFbx } from "./fbx";
 import { createMaterial, loadMaterialDef, type MaterialDef } from "./materials";
 
@@ -57,6 +59,13 @@ export const CROSSFADE_SECONDS = 0.25;
 /** The clip of that name, else the first one that is not a reference pose. */
 export function pickClip(clips: THREE.AnimationClip[], name: string): THREE.AnimationClip | null {
   return clips.find((c) => c.name === name) ?? clips.find((c) => !/pose/i.test(c.name)) ?? null;
+}
+
+function paintEmblem(part: THREE.Object3D, paint: EmblemPaint | null) {
+  part.traverse((o) => {
+    const m = (o as THREE.Mesh).material;
+    if (m) for (const material of Array.isArray(m) ? m : [m]) setMaterialEmblem(material, paint);
+  });
 }
 
 function meshesOf(root: THREE.Object3D): THREE.Mesh[] {
@@ -138,6 +147,7 @@ export class Character {
   private motionTicket = 0;
   private skin: MaterialDef | null = null;
   private skinColor = new THREE.Color(0.75, 0.75, 0.75);
+  private emblem: EmblemPaint | null = null;
 
   private constructor(root: THREE.Group, idle: THREE.AnimationClip | null) {
     this.root = root;
@@ -277,6 +287,12 @@ export class Character {
     return meshes.find((m) => (m as THREE.SkinnedMesh).isSkinnedMesh) ?? meshes[0] ?? null;
   }
 
+  /** Paints an empire's emblem on the capes, the one on now and those put on later; null takes it off. */
+  setEmblem(paint: EmblemPaint | null) {
+    this.emblem = paint;
+    for (const part of this.current.values()) paintEmblem(part, paint);
+  }
+
   /** Puts a part on a slot; null empties it, which shows the bare body on body slots and nothing elsewhere. */
   async setPart(slot: Slot, request: PartRequest | null) {
     const ticket = (this.requests.get(slot) ?? 0) + 1;
@@ -286,6 +302,7 @@ export class Character {
     const old = this.current.get(slot);
     if (old) old.removeFromParent();
     if (built) {
+      paintEmblem(built, this.emblem);
       this.root.add(built);
       this.current.set(slot, built);
     } else {

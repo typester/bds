@@ -1,6 +1,7 @@
 // The local file ID Unity gives an object it imports from a model: xxHash64 (seed 0) of
-// "Type:<class name>-><name>0" in UTF-8, read as a signed 64-bit integer. It holds for the animation clips of an FBX,
-// which controllers reference by these IDs; the IDs of a model's GameObjects and components follow another scheme.
+// "Type:<class name>-><name><n>" in UTF-8, read as a signed 64-bit integer, n counting the earlier objects of that class
+// and name in the file. It holds for an FBX's animation clips and meshes, which controllers and prefabs reference by these
+// IDs; the IDs of a model's GameObjects and components follow another scheme.
 
 const MASK = (1n << 64n) - 1n;
 const P1 = 11400714785074694791n;
@@ -56,8 +57,17 @@ export function xxh64(data: Uint8Array, seed = 0n): bigint {
   return h;
 }
 
+function fileId(type: string, name: string, nth: number): string {
+  const h = xxh64(new TextEncoder().encode(`Type:${type}->${name}${nth}`));
+  return BigInt.asIntN(64, h).toString();
+}
+
 /** The file ID of an FBX's animation clip of that name, as a decimal string like the YAML's. */
 export function clipFileId(name: string): string {
-  const h = xxh64(new TextEncoder().encode(`Type:AnimationClip->${name}0`));
-  return BigInt.asIntN(64, h).toString();
+  return fileId("AnimationClip", name, 0);
+}
+
+/** The file ID of an FBX's nth mesh of that name (0 the first). */
+export function meshFileId(name: string, nth: number): string {
+  return fileId("Mesh", name, nth);
 }

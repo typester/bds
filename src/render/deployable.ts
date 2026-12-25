@@ -24,6 +24,15 @@ function firstNamed(root: THREE.Object3D, name: string): THREE.Object3D | null {
   return found;
 }
 
+/** The nth mesh of that name (0 the first), in the file's order. */
+export function meshNamed(root: THREE.Object3D, name: string, nth: number): THREE.Mesh | null {
+  const found: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && o.name === name) found.push(o as THREE.Mesh);
+  });
+  return found[nth] ?? null;
+}
+
 /**
  * For each of a geometry's material slots, the Unity sub-mesh it is: the one whose index count matches, the same
  * index among equals, and the same index when nothing matches.
@@ -223,6 +232,9 @@ export class Deployable {
     model.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
     });
+    for (const name of byName.keys()) {
+      if (!meshes.some((m) => m.name === name)) console.error(`${this.def.prefabName}: no mesh ${name} in ${file}`);
+    }
     await Promise.all(
       meshes.map(async (mesh) => {
         mesh.frustumCulled = false;
@@ -246,8 +258,8 @@ export class Deployable {
     let turn: THREE.Quaternion | null = null;
     if (/\.fbx$/i.test(ref.file)) {
       const fbx = await loadFbx(ref.file);
-      const source = firstNamed(fbx, sanitize(ref.name)) as THREE.Mesh | null;
-      if (!source?.isMesh) throw new Error(`No mesh ${ref.name} in ${ref.file}`);
+      const source = meshNamed(fbx, sanitize(ref.name), ref.nth ?? 0);
+      if (!source) throw new Error(`No mesh ${ref.name} in ${ref.file}`);
       geometry = source.geometry;
       scale = ((ref.importScale ?? 1) * (fbx.userData.unitScale ?? 1)) / 100;
       turn = fbx.userData.axisTurn ?? null;

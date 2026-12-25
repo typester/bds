@@ -6,6 +6,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { meshFileId } from "../src/lib/unityId.ts";
 import { asList, asMap, asRef, parseUnityDocuments, type UnityDocument, type YamlMap } from "../src/lib/unityYaml.ts";
 
 export type Vec3 = [number, number, number];
@@ -78,10 +79,11 @@ export interface PartNode {
   /** For an FBX's instance: the renderers it draws, by mesh name. */
   draws?: Record<string, Draw>;
   /**
-   * A mesh of the prefab's own: the file it is in (an FBX, or a Unity mesh asset), its name there, and the centre of
-   * its bounds as Unity imported it (moved to its node's pivot).
+   * A mesh of the prefab's own: the file it is in (an FBX, or a Unity mesh asset), its name there (and which of the
+   * file's meshes of that name, when it is not the first), and the centre of its bounds as Unity imported it (moved to
+   * its node's pivot).
    */
-  mesh?: { file: string; name: string; importScale?: number; center?: Vec3 };
+  mesh?: { file: string; name: string; nth?: number; importScale?: number; center?: Vec3 };
   /** What that mesh draws. */
   draw?: Draw;
 }
@@ -168,6 +170,8 @@ export interface PubNode {
   name: string;
   children: PubNode[];
   fbx?: string;
+  /** The meshes of other files an FBX's instance draws in place of its own. */
+  swaps?: { file: string; id: string }[];
   mesh?: { file: string; id: string };
   controller?: string;
 }
@@ -216,6 +220,11 @@ export function expandPrefab(repo: Repo, prefab: string, problems: string[], see
     };
     if (/\.fbx$/i.test(source)) {
       const node: PubNode = { name: renamed(FBX_ROOT_GAME_OBJECT) ?? path.posix.basename(source).replace(/\.fbx$/i, ""), children: [], fbx: source };
+      for (const m of mods) {
+        const ref = m.propertyPath === "m_Mesh" ? asRef(m.objectReference) : null;
+        const file = repo.pathOf.get(ref?.guid ?? "");
+        if (ref && file) node.swaps = [...(node.swaps ?? []), { file, id: ref.fileID }];
+      }
       instances.set(d.fileId, { node, nested: null, fbx: true });
       continue;
     }
@@ -385,6 +394,12 @@ export function importScale(repo: Repo, fbx: string): number {
   return Number.isFinite(scale) && scale > 0 ? scale : 1;
 }
 
+/** Which of an FBX's meshes of that name an ID means (0 the first), or -1. */
+function nthOfMesh(id: string, name: string): number {
+  for (let n = 0; n < 16; n++) if (meshFileId(name, n) === id) return n;
+  return -1;
+}
+
 // ---- The join ----
 
 /**
@@ -468,39 +483,66 @@ export function resolvePrefab(
     });
   });
 
+  const swapOf = (model: PubNode, mesh: string) => {
+    for (const s of model.swaps ?? []) {
+      const nth = nthOfMesh(s.id, mesh);
+      if (nth >= 0) return { file: s.file, nth };
+    }
+    return null;
+  };
+  const ownMesh = (part: PartNode, r: ClientRenderer, file: string, nth: number, draw: Draw) => {
+    const scale = /\.fbx$/i.test(file) ? importScale(repo, file) : 1;
+    part.mesh = {
+      file,
+      name: r.mesh ?? client.nodes[r.node].name,
+      ...(nth > 0 ? { nth } : {}),
+      ...(scale !== 1 ? { importScale: scale } : {}),
+      ...(r.center ? { center: r.center } : {}),
+    };
+    part.draw = draw;
+  };
+  const drawnIn = new Map<number, { node: string; mesh: string; draw: Draw; file?: string }[]>();
+
   for (const r of client.renderers) {
     const node = matched[r.node];
+    const mesh = r.mesh ?? client.nodes[r.node].name;
     const draw: Draw = { materials: r.materials.map(material), counts: r.counts };
     if (promoted.has(r.node)) {
-      const file = matched[instanceOf[r.node]]!.fbx!;
-      const scale = importScale(repo, file);
-      nodes[index.get(r.node)!].mesh = {
-        file,
-        name: r.mesh ?? client.nodes[r.node].name,
-        ...(scale !== 1 ? { importScale: scale } : {}),
-        ...(r.center ? { center: r.center } : {}),
-      };
-      nodes[index.get(r.node)!].draw = draw;
+      ownMesh(nodes[index.get(r.node)!], r, matched[instanceOf[r.node]]!.fbx!, 0, draw);
     } else if (node?.fbx) {
       // A model of one mesh: Unity puts its renderer on the instance's root.
       const part = nodes[index.get(r.node)!];
-      part.draws = { ...part.draws, [r.mesh ?? client.nodes[r.node].name]: draw };
+      const swap = swapOf(node, mesh);
+      if (swap) {
+        delete part.fbx;
+        delete part.importScale;
+        ownMesh(part, r, swap.file, swap.nth, draw);
+      } else {
+        part.draws = { ...part.draws, [mesh]: draw };
+      }
     } else if (node?.mesh) {
-      const part = nodes[index.get(r.node)!];
-      const scale = /\.fbx$/i.test(node.mesh.file) ? importScale(repo, node.mesh.file) : 1;
-      part.mesh = {
-        file: node.mesh.file,
-        name: r.mesh ?? client.nodes[r.node].name,
-        ...(scale !== 1 ? { importScale: scale } : {}),
-        ...(r.center ? { center: r.center } : {}),
-      };
-      part.draw = draw;
+      ownMesh(nodes[index.get(r.node)!], r, node.mesh.file, nthOfMesh(node.mesh.id, mesh), draw);
     } else if (!node && instanceOf[r.node] >= 0) {
-      const part = nodes[index.get(instanceOf[r.node])!];
-      part.draws = { ...part.draws, [client.nodes[r.node].name]: draw };
+      const i = instanceOf[r.node];
+      const drawn = { node: client.nodes[r.node].name, mesh, draw, file: swapOf(matched[i]!, mesh)?.file };
+      drawnIn.set(i, [...(drawnIn.get(i) ?? []), drawn]);
     } else {
       problems.push(`${name}: no public mesh for the renderer at ${pathOf(r.node)}`);
     }
+  }
+
+  // An instance that swaps every mesh it draws for another file's is drawn as that file's (the Navy and Pirate Skiffs,
+  // whose ropes are sub-meshes of their own there); one that swaps only some keeps its own, of the same names.
+  for (const [i, drawn] of drawnIn) {
+    const part = nodes[index.get(i)!];
+    const file = drawn.every((d) => d.file === drawn[0].file) ? drawn[0].file : undefined;
+    if (file) {
+      part.fbx = file;
+      delete part.importScale;
+      const scale = importScale(repo, file);
+      if (scale !== 1) part.importScale = scale;
+    }
+    part.draws = Object.fromEntries(drawn.map((d) => [file ? d.mesh : d.node, d.draw]));
   }
 
   const own = (i: number | null | undefined, what: string): number | undefined => {

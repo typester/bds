@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { clipFileId } from "@/lib/unityId";
+import { clipFileId, meshFileId } from "@/lib/unityId";
 import { parseUnityDocuments } from "@/lib/unityYaml";
 import { clipInFrames, frameRateOf, unitScaleOf } from "@/render/fbx";
 import { clipFrames, resolveMounts, type ClientPrefab } from "../../scripts/mounts";
@@ -14,6 +14,13 @@ describe("clipFileId", () => {
     expect(clipFileId("WALK")).toBe("864546719200000708");
     expect(clipFileId("RUN_DEFAULT")).toBe("5052070064779149687");
     expect(clipFileId("RUN_FAST")).toBe("-6637790631399880162");
+  });
+});
+
+describe("meshFileId", () => {
+  it("gives the IDs the gift caches' prefabs reference two meshes of one name by", () => {
+    expect(meshFileId("c", 0)).toBe("-335167216780162334");
+    expect(meshFileId("c", 1)).toBe("-7767897213051639586");
   });
 });
 

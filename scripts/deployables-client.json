@@ -1,4 +1,69 @@
 {
+ "BlueGiftCacheDeployable.prefab": {
+  "animators": [],
+  "nodes": [
+   {
+    "name": "BlueGiftCacheDeployable",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": -1,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "golden Gift",
+    "p": [
+     0.0,
+     0.0,
+     0.23
+    ],
+    "parent": 0,
+    "r": [
+     -0.0,
+     -1.0,
+     -0.0,
+     2e-06
+    ],
+    "s": [
+     2.756636,
+     2.223062,
+     2.546078
+    ]
+   }
+  ],
+  "renderers": [
+   {
+    "center": [
+     0.010561,
+     1.083488,
+     -0.125911
+    ],
+    "counts": [
+     1080
+    ],
+    "materials": [
+     "HolidayMetalRibbons"
+    ],
+    "mesh": "c",
+    "node": 1,
+    "skinned": false
+   }
+  ],
+  "seat": null,
+  "vanes": []
+ },
  "Canoe.prefab": {
   "animators": [],
   "nodes": [
@@ -5612,6 +5677,73 @@
   "seat": null,
   "vanes": []
  },
+ "GoldenGiftCacheDeployable.prefab": {
+  "animators": [],
+  "nodes": [
+   {
+    "name": "GoldenGiftCacheDeployable",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": -1,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "golden Gift",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": 0,
+    "r": [
+     -0.0,
+     -1.0,
+     -0.0,
+     2e-06
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  ],
+  "renderers": [
+   {
+    "center": [
+     -0.008191,
+     2.224904,
+     0.280435
+    ],
+    "counts": [
+     2166,
+     522
+    ],
+    "materials": [
+     "HolidayMetalRibbons",
+     "HolidaRibbons 2"
+    ],
+    "mesh": "goldenGift",
+    "node": 1,
+    "skinned": false
+   }
+  ],
+  "seat": null,
+  "vanes": []
+ },
  "LargeCart.prefab": {
   "animators": [],
   "nodes": [
@@ -6346,6 +6478,71 @@
     ],
     "mesh": "TreasureChest",
     "node": 3,
+    "skinned": false
+   }
+  ],
+  "seat": null,
+  "vanes": []
+ },
+ "PurpleGiftCacheDeployable.prefab": {
+  "animators": [],
+  "nodes": [
+   {
+    "name": "PurpleGiftCacheDeployable",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": -1,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "golden Gift",
+    "p": [
+     -0.12,
+     0.0,
+     0.0
+    ],
+    "parent": 0,
+    "r": [
+     -0.0,
+     -1.0,
+     -0.0,
+     2e-06
+    ],
+    "s": [
+     2.07697,
+     1.258824,
+     1.3094
+    ]
+   }
+  ],
+  "renderers": [
+   {
+    "center": [
+     0.296275,
+     1.624853,
+     0.282503
+    ],
+    "counts": [
+     1080
+    ],
+    "materials": [
+     "HolidayMetalRibbons"
+    ],
+    "mesh": "c",
+    "node": 1,
     "skinned": false
    }
   ],
@@ -9001,6 +9198,71 @@
    ]
   },
   "seat": 8,
+  "vanes": []
+ },
+ "RedGiftCacheDeployable.prefab": {
+  "animators": [],
+  "nodes": [
+   {
+    "name": "RedGiftCacheDeployable",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": -1,
+    "r": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "s": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   {
+    "name": "golden Gift",
+    "p": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": 0,
+    "r": [
+     -0.0,
+     -1.0,
+     -0.0,
+     2e-06
+    ],
+    "s": [
+     1.287594,
+     1.287594,
+     1.287594
+    ]
+   }
+  ],
+  "renderers": [
+   {
+    "center": [
+     -0.010083,
+     1.624853,
+     0.192927
+    ],
+    "counts": [
+     1080
+    ],
+    "materials": [
+     "HolidayMetalRibbons"
+    ],
+    "mesh": "a",
+    "node": 1,
+    "skinned": false
+   }
+  ],
+  "seat": null,
   "vanes": []
  },
  "Rickshaw.prefab": {

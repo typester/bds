@@ -7,8 +7,9 @@ import { TYPE, type Collectible } from "@/game/catalog";
 import { lookOf, slotOf } from "@/game/slots";
 import { decodePsd } from "@/lib/psd";
 import { evaluate, parseClip, toAnimationClip } from "@/lib/unityClip";
+import { meshFileId } from "@/lib/unityId";
 import { parseUnityMesh } from "@/lib/unityMesh";
-import { apexAngle, subMeshOrder } from "@/render/deployable";
+import { apexAngle, meshNamed, subMeshOrder } from "@/render/deployable";
 import { axisTurnOf } from "@/render/fbx";
 import { PLAYER_CONTROLLER, resolvePrefab, seatClips, slotAnimations, type ClientDeployable } from "../../scripts/deployables";
 
@@ -255,6 +256,84 @@ describe("resolvePrefab", () => {
     resolvePrefab(repo, "Assets/Prefabs/Boat.prefab", client, new Map(), problems);
     expect(problems).toContain("Boat.prefab: no public node for /Boat/AnimatedRoot/Mast");
     fs.rmSync(repo.clone, { recursive: true, force: true });
+  });
+
+  // A prefab holding one instance of Flag.fbx, its meshes swapped for these of Props.fbx.
+  function swapping(ids: string[]) {
+    const repo = miniatureRepo();
+    const guidOf = (p: string) => [...repo.pathOf].find(([, q]) => q === p)![0];
+    fs.writeFileSync(
+      path.join(repo.clone, "Assets/Prefabs/Gift.prefab"),
+      [
+        "--- !u!1 &1",
+        "GameObject:",
+        "  m_Name: Gift",
+        "--- !u!4 &2",
+        "Transform:",
+        "  m_GameObject: {fileID: 1}",
+        "  m_Father: {fileID: 0}",
+        "--- !u!1001 &3",
+        "PrefabInstance:",
+        "  m_Modification:",
+        "    m_TransformParent: {fileID: 2}",
+        "    m_Modifications:",
+        ...ids.flatMap((id, i) => [
+          `    - target: {fileID: ${555 + i}, guid: ${guidOf("Assets/Fbx/Flag.fbx")}, type: 3}`,
+          "      propertyPath: m_Mesh",
+          "      value: ",
+          `      objectReference: {fileID: ${id}, guid: ${guidOf("Assets/Fbx/Props.fbx")}, type: 3}`,
+        ]),
+        `  m_SourcePrefab: {fileID: 100100000, guid: ${guidOf("Assets/Fbx/Flag.fbx")}, type: 3}`,
+      ].join("\n"),
+    );
+    const wood = guidOf("Assets/Mats/Wood.mat");
+    const resolve = (nodes: ClientDeployable["nodes"], renderers: ClientDeployable["renderers"]) => {
+      const problems: string[] = [];
+      const client: ClientDeployable = { nodes, renderers, animators: [], seat: null, vanes: [] };
+      const prefab = resolvePrefab(repo, "Assets/Prefabs/Gift.prefab", client, new Map([["Wood", [wood]]]), problems)!;
+      expect(problems).toEqual([]);
+      fs.rmSync(repo.clone, { recursive: true, force: true });
+      return prefab.nodes[1];
+    };
+    return { resolve, draw: { materials: [wood], counts: [3] } };
+  }
+  const renderer = (at: number, mesh: string) => ({ node: at, skinned: false, mesh, counts: [3], center: null, materials: ["Wood"] });
+
+  it("draws a one-mesh instance whose mesh the prefab swaps as the other file's, told from its namesake by its ID", () => {
+    const { resolve, draw } = swapping([meshFileId("Box", 1)]);
+    expect(resolve([node("Gift", -1), node("Flag", 0)], [{ ...renderer(1, "Box"), center: [1, 2, 3] }])).toEqual({
+      ...node("Flag", 0),
+      mesh: { file: "Assets/Fbx/Props.fbx", name: "Box", nth: 1, center: [1, 2, 3] },
+      draw,
+    });
+  });
+
+  it("draws an instance that swaps every mesh it draws from the other file, and from its own when it swaps only some", () => {
+    const nodes = [node("Gift", -1), node("Flag", 0), node("Hull", 1), node("Sail", 1)];
+    const all = swapping([meshFileId("Hull", 0), meshFileId("Sail", 0)]);
+    expect(all.resolve(nodes, [renderer(2, "Hull"), renderer(3, "Sail")])).toEqual({
+      ...node("Flag", 0),
+      fbx: "Assets/Fbx/Props.fbx",
+      draws: { Hull: all.draw, Sail: all.draw },
+    });
+    const some = swapping([meshFileId("Hull", 0)]);
+    expect(some.resolve(nodes, [renderer(2, "Hull"), renderer(3, "Sail")])).toEqual({
+      ...node("Flag", 0),
+      fbx: "Assets/Fbx/Flag.fbx",
+      draws: { Hull: some.draw, Sail: some.draw },
+    });
+  });
+});
+
+describe("meshNamed", () => {
+  it("tells meshes of one name apart by their order in the file, whatever else has it", () => {
+    const [first, second] = [new THREE.Mesh(), new THREE.Mesh()];
+    const group = new THREE.Group().add(first);
+    first.name = second.name = group.name = "c";
+    const root = new THREE.Group().add(group, second);
+    expect(meshNamed(root, "c", 0)).toBe(first);
+    expect(meshNamed(root, "c", 1)).toBe(second);
+    expect(meshNamed(root, "c", 2)).toBeNull();
   });
 });
 

@@ -62,8 +62,8 @@ export interface DeployableNode {
   importScale?: number;
   /** What that FBX's instance draws, by mesh name. */
   draws?: Record<string, DeployableDraw>;
-  /** A mesh of the prefab's own: its file (an FBX or a Unity mesh asset) and its name there. */
-  mesh?: { file: string; name: string; importScale?: number; center?: [number, number, number] };
+  /** A mesh of the prefab's own: its file (an FBX or a Unity mesh asset), its name there, and which one of that name. */
+  mesh?: { file: string; name: string; nth?: number; importScale?: number; center?: [number, number, number] };
   draw?: DeployableDraw;
 }
 

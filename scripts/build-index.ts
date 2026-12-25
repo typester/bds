@@ -38,6 +38,7 @@ const SPARSE = [
   "/Assets/_Project/StaticAssets/Prefabs/Buildings/Clutter/*.mat",
   "/Assets/_Project/StaticAssets/InProgress/Settlement_assets/Prefabs/Cart_Small.prefab",
   "/Assets/_Project/StaticAssets/InProgress/DeployableCaches/Prefabs/*.prefab",
+  "/Assets/_Project/StaticAssets/InProgress/HolidayDecorations/prefab/*GiftCacheDeployable.prefab",
   "/Assets/_Project/StaticAssets/InProgress/DungeonInteriorGreybox/dungeonProps/LostPiratesTreasure.prefab",
   "/Assets/_Project/StaticAssets/InProgress/Uncharted/Prefabs/TreasureChest.prefab",
   "/Assets/_Project/StaticAssets/_AddressedAssets/Prefabs/NPCs/Travelers/Svim.prefab",

@@ -9,6 +9,8 @@ const SHADER_CEL = "28b5b31d78faf8a48bcf07d21897eff3";
 const SHADER_CEL_DOUBLE = "b6946df7278f41e499ab355a01e9a48f";
 const SHADER_FLAG = "2ba03025ed4488e4d98bf094f3bb3edb";
 const SHADER_URP_LIT = "933532a4fcc9baf4fa0491de14d08ed7";
+// LitNoPointLights.shader: URP Lit without the point lights, the glass lenses' since the game's 1.1.
+const SHADER_LIT_NO_POINT_LIGHTS = "82194f4b333a498397deb79ad002aa95";
 
 const textureLoader = new THREE.TextureLoader();
 textureLoader.setCrossOrigin("anonymous");
@@ -119,7 +121,7 @@ async function readMaterialDef(guid: string): Promise<MaterialDef | null> {
       ? "cel"
       : shader === SHADER_FLAG
         ? "flag"
-        : shader === SHADER_URP_LIT
+        : shader === SHADER_URP_LIT || shader === SHADER_LIT_NO_POINT_LIGHTS
           ? "lit"
           : "other";
   const [mainTex, emissionMask, specMask] = await Promise.all([
